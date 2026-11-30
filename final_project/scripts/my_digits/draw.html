@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Digit Pad</title>
+<style>
+  :root {
+    --bg: #f4f4f2; --fg: #1d1d1f; --muted: #6b6b70; --line: #d6d6d2;
+    --accent: #2f6fdb; --done: #2e8b57; --card: #ffffff;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #161618; --fg: #ececec; --muted: #9a9aa0; --line: #333338;
+            --accent: #6b9bff; --done: #5cc48a; --card: #202023; }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 15px/1.5 -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+    display: flex; justify-content: center; padding: 20px 16px 40px;
+  }
+  main { width: 100%; max-width: 460px; }
+  h1 { font-size: 18px; margin: 0 0 4px; }
+  .hint { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+  .now { display: flex; align-items: baseline; gap: 10px; margin-bottom: 8px; }
+  .now b { font-size: 40px; line-height: 1; color: var(--accent); }
+  canvas {
+    width: 100%; aspect-ratio: 1; display: block; background: #000;
+    border-radius: 10px; touch-action: none; cursor: crosshair;
+  }
+  .row { display: flex; gap: 8px; margin-top: 10px; }
+  button {
+    flex: 1; padding: 11px 0; font: inherit; border-radius: 8px; cursor: pointer;
+    border: 1px solid var(--line); background: var(--card); color: var(--fg);
+  }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .digits { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 14px; }
+  .digits button { padding: 4px 0 6px; display: flex; flex-direction: column; align-items: center; }
+  .digits img { width: 40px; height: 40px; background: #000; border-radius: 4px; margin-top: 2px; }
+  .digits .empty { width: 40px; height: 40px; border-radius: 4px; border: 1px dashed var(--line); margin-top: 2px; }
+  .digits button.cur { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
+  .digits button.saved { color: var(--done); }
+  .status { min-height: 22px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  label { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); margin-top: 10px; }
+  input[type=range] { flex: 1; }
+</style>
+</head>
+<body>
+<main>
+  <h1>손글씨 숫자 패드</h1>
+  <p class="hint">캔버스에 숫자를 쓰고 <b>저장</b>을 누르면 <code>N.png</code>로 저장되고 다음 숫자로 넘어갑니다.<br>
+     단축키: Enter 저장 · Backspace 지우기 · 숫자키로 이동</p>
+
+  <div class="now"><span>지금 쓸 숫자</span><b id="cur">0</b></div>
+  <canvas id="pad" width="280" height="280"></canvas>
+
+  <div class="row">
+    <button id="clear">지우기</button>
+    <button id="save" class="primary">저장 → 다음</button>
+  </div>
+
+  <label>붓 굵기 <input id="size" type="range" min="10" max="40" value="22"><span id="sizeVal">22</span>px</label>
+
+  <div class="row">
+    <button id="pickDir">저장할 폴더 선택 (my_digits)</button>
+  </div>
+  <div class="status" id="status"></div>
+
+  <div class="digits" id="digits"></div>
+</main>
+
+<script>
+  const pad = document.getElementById("pad");
+  const ctx = pad.getContext("2d");
+  const curEl = document.getElementById("cur");
+  const statusEl = document.getElementById("status");
+  const sizeEl = document.getElementById("size");
+  const sizeVal = document.getElementById("sizeVal");
+  const digitsEl = document.getElementById("digits");
+
+  let current = 0;
+  let drawing = false;
+  let last = null;
+  let dirHandle = null;
+  const saved = {};  // digit -> dataURL thumbnail
+
+  function resetCanvas() {
+    ctx.fillStyle = "#000";
+    ctx.fillRect(0, 0, pad.width, pad.height);
+  }
+
+  function pos(e) {
+    const r = pad.getBoundingClientRect();
+    return { x: (e.clientX - r.left) * pad.width / r.width,
+             y: (e.clientY - r.top) * pad.height / r.height };
+  }
+
+  function stroke(a, b) {
+    ctx.strokeStyle = "#fff";
+    ctx.lineWidth = Number(sizeEl.value);
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.beginPath();
+    ctx.moveTo(a.x, a.y);
+    ctx.lineTo(b.x, b.y);
+    ctx.stroke();
+  }
+
+  pad.addEventListener("pointerdown", e => {
+    drawing = true; last = pos(e);
+    pad.setPointerCapture(e.pointerId);
+    stroke(last, last);
+  });
+  pad.addEventListener("pointermove", e => {
+    if (!drawing) return;
+    const events = e.getCoalescedEvents ? e.getCoalescedEvents() : [e];
+    for (const ev of events) { const p = pos(ev); stroke(last, p); last = p; }
+  });
+  ["pointerup", "pointercancel", "pointerleave"].forEach(t =>
+    pad.addEventListener(t, () => { drawing = false; last = null; }));
+
+  sizeEl.addEventListener("input", () => sizeVal.textContent = sizeEl.value);
+
+  function renderDigits() {
+    digitsEl.innerHTML = "";
+    for (let d = 0; d < 10; d++) {
+      const b = document.createElement("button");
+      b.className = (d === current ? "cur " : "") + (saved[d] ? "saved" : "");
+      b.innerHTML = `<span>${d}${saved[d] ? " ✓" : ""}</span>` +
+        (saved[d] ? `<img src="${saved[d]}" alt="">` : `<div class="empty"></div>`);
+      b.onclick = () => select(d);
+      digitsEl.appendChild(b);
+    }
+  }
+
+  function select(d) {
+    current = d;
+    curEl.textContent = d;
+    resetCanvas();
+    renderDigits();
+  }
+
+  function isBlank() {
+    const px = ctx.getImageData(0, 0, pad.width, pad.height).data;
+    for (let i = 0; i < px.length; i += 4) if (px[i] > 0) return false;
+    return true;
+  }
+
+  async function save() {
+    if (isBlank()) { statusEl.textContent = "캔버스가 비어 있습니다."; return; }
+    const name = `${current}.png`;
+    const blob = await new Promise(r => pad.toBlob(r, "image/png"));
+    try {
+      if (viaServer) {
+        const res = await fetch(`/save/${current}`, { method: "POST", body: blob });
+        if (!res.ok) throw new Error(`서버 응답 ${res.status}`);
+        statusEl.textContent = `맥에 저장됨: my_digits/${name}`;
+      } else if (dirHandle) {
+        const fh = await dirHandle.getFileHandle(name, { create: true });
+        const w = await fh.createWritable();
+        await w.write(blob); await w.close();
+        statusEl.textContent = `저장됨: 선택한 폴더/${name}`;
+      } else {
+        const a = document.createElement("a");
+        a.href = URL.createObjectURL(blob); a.download = name; a.click();
+        setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+        statusEl.textContent = `다운로드됨: ${name} (다운로드 폴더 확인)`;
+      }
+    } catch (err) {
+      statusEl.textContent = "저장 실패: " + err.message;
+      return;
+    }
+    saved[current] = pad.toDataURL("image/png");
+    const next = [...Array(10).keys()].map(i => (current + 1 + i) % 10).find(d => !saved[d]);
+    select(next === undefined ? current : next);
+    if (Object.keys(saved).length === 10) statusEl.textContent += " · 0~9 모두 저장 완료!";
+  }
+
+  document.getElementById("clear").onclick = resetCanvas;
+  document.getElementById("save").onclick = save;
+
+  // digit_server.py로 접속했으면(http) 맥의 my_digits 폴더에 바로 저장
+  const viaServer = location.protocol.startsWith("http");
+  const pickBtn = document.getElementById("pickDir");
+  if (viaServer) {
+    pickBtn.parentElement.style.display = "none";
+    statusEl.textContent = "서버 연결됨: 저장하면 맥의 my_digits 폴더로 바로 들어갑니다.";
+  } else if (!window.showDirectoryPicker) {
+    pickBtn.disabled = true;
+    pickBtn.textContent = "이 브라우저는 폴더 직접 저장 미지원 → 다운로드 폴더로 저장";
+  } else {
+    pickBtn.onclick = async () => {
+      try {
+        dirHandle = await window.showDirectoryPicker({ mode: "readwrite" });
+        statusEl.textContent = `저장 폴더: ${dirHandle.name}`;
+        pickBtn.textContent = `저장 폴더: ${dirHandle.name} (변경)`;
+      } catch (e) { /* 취소 */ }
+    };
+  }
+
+  document.addEventListener("keydown", e => {
+    if (e.key === "Enter") { e.preventDefault(); save(); }
+    else if (e.key === "Backspace" || e.key === "Delete") { e.preventDefault(); resetCanvas(); }
+    else if (/^[0-9]$/.test(e.key)) select(Number(e.key));
+  });
+
+  resetCanvas();
+  renderDigits();
+</script>
+</body>
+</html>
