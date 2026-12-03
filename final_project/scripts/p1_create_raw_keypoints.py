@@ -85,20 +85,15 @@ def extract_3d_keypoints(video_path, dir_path =RAW_KEYPOINT_DIR, name ="Data"):
     print(f"📌 Saved 3D keypoints → {out_path}")
 
 def main():
-    # url_list=["https://youtube.com/shorts/fNvA0dU5fZM?si=FFBbj_IprAQ4S_fs",
-    # "https://youtube.com/shorts/rCECyHdKGnA?si=CQ_qbTmh2p0k3oJ3",
-    # "https://youtube.com/shorts/GX6Tl9KtQgE?si=hNApdx7ZNOY_U0su",
-    # 'https://youtube.com/shorts/Xuzazm0VAik?si=2ugZmNk6XtKHCkxe',
-    # "https://youtube.com/shorts/Z5IKezdRTKU?si=n7hRZHvkP2Z809hy",
-    # "https://youtube.com/shorts/-XgnHvuScP8?si=yxnOz7JfpsjHnv7q"]
-    # url_list = ["https://youtube.com/shorts/vl8sBA0oIYU?si=4qZn3gt-5u2hs2YY",
-    #             "https://youtube.com/shorts/xXNFSn_GU7Y?si=xh9T-XFXJxbsSA5I",
-    #             "https://youtube.com/shorts/cakv_6_PTBA?si=gqxtP8QKsfpJGsoY",
-    #             "https://youtube.com/shorts/N62KmR7zN0A?si=vstkCnOmTsC60D1x",
-    #             "https://youtube.com/shorts/3tvVRaFbKKE?si=afZR4ymGQJWGhvRQ"
-    #             ]
-    # url_list=["https://youtube.com/shorts/4cXq-NPj4Gc?si=RQGn3DKUdBlmh-2Y"]
-    url_list=["https://youtube.com/shorts/ZJtV4SqBK1A?si=295mP1uz9DN7FwN1"]
+    # 검도 영상 목록. 실행할 때마다 활성화된 링크를 전부 다시 받으므로,
+    # 새 링크 하나만 활성화하고 이미 받은 링크는 주석으로 남긴다 (출처 기록용).
+    # url_list = ["https://youtube.com/shorts/ZJtV4SqBK1A"]  # 머리 1: 과제 3 영상 (키포인트 0~42 사용)
+    # url_list = ["https://www.youtube.com/shorts/WcRc78Dcuns"]  # 머리 2: 1동작 빠른 머리치기 (4번째 치기, 105~150 사용)
+    # url_list = ["https://youtu.be/p5FOiNWqbUM"]  # 머리 3: 2동작 머리치기 3번 중 가운데 (키포인트 116~161 사용)
+    # url_list = ["https://www.youtube.com/shorts/ZuqsJqWB5xk"]  # 손목 1(163~192) + 허리 1(퇴격 허리, 300~342): 손목 연속 → 손목머리 → 퇴격 허리
+    # url_list = ["https://youtu.be/XuhNo1w-03Y"]  # 손목 2: 60fps, 81.4~81.7초 손목 (80.8~81.8초, 30fps로 줄여 사용)
+    # url_list = ["https://youtu.be/7gCrM_41PlA"]  # 허리 2: 60fps, 91.4~93.0초 옆 촬영 / 허리 3: 166.0~167.85초 다른 각도 (30fps로 줄여 사용)
+    url_list = ["https://youtu.be/nOKcAB9SyXI"]  # 손목 3: 정면 촬영, 1동작 손목치기 두 번째 (10.6~12.2초, 영상 프레임 318~365 사용)
     for url in url_list:
         video_path, name = download_youtube(url)
         extract_3d_keypoints(video_path, RAW_KEYPOINT_DIR, name)

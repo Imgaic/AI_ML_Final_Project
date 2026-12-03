@@ -8,6 +8,8 @@ __pycache__/
 *.pptx
 *.key
 *.zip
+*.pdf
+assignment4_plan/
 assignment2_mnist/ppt_build/
 assignment3_motion/ppt_build/
 **/PPT_초안.md
@@ -24,3 +26,8 @@ final_project/data/raw_videos/
 
 # 보고서용 중간 캡처 (잘라낸 viser_before_after.png만 사용)
 assignment3_motion/figures/render.png
+
+# 영상 전체 키포인트·후처리 중간 파일 (크고, p1·p1_2로 다시 만들 수 있음)
+# 학습에는 클래스 폴더(men/kote/do)에 잘라 넣은 .npy만 쓴다
+final_project/data/raw_keypoints/*.npz
+final_project/data/processed/
