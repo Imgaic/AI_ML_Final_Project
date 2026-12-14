@@ -174,6 +174,7 @@ def build_dataset(OUTPUT_DIR=OUTPUT_DIR, extra=False):
 
     with open(TABLE, encoding="utf-8-sig") as f:
         rows = [r for r in csv.DictReader(f) if extra or r["use"] != "학습 추가"]
+    rows = [r for r in rows if r["use"] != "테스트 (직접 촬영)"]  # 직접 찍은 영상은 p4_predict로만 평가한다
     labels = {c: i for i, c in enumerate(sorted({r["label"] for r in rows}))}
 
     trainval = [r for r in rows if r["use"] == "학습·검증"]  # "학습 추가"는 검증 후보가 아니다
