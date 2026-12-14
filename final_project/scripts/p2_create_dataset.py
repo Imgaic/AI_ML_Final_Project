@@ -1,16 +1,23 @@
 
+from itertools import combinations
 from pathlib import Path
+import csv
 import json
 import pandas as pd
 import numpy as np
 
 ROOT = Path(__file__).resolve().parent.parent
-INPUT_DIR = ROOT / "data" / "raw_keypoints"
+# [기존] INPUT_DIR = ROOT / "data" / "raw_keypoints"  (클래스 폴더를 읽음)
+# [변경] 라벨·원본 영상·채널은 출처 표에서, 관절은 p1_2가 만든 _target.npy에서 읽는다
+TABLE = ROOT / "data" / "clip_sources.csv"
+INPUT_DIR = ROOT / "data" / "processed"
 OUTPUT_DIR = ROOT / "data" / "dataset"
 
 SEQ_LENGTH = 30
 STRIDE = 15
-VAL_RATIO = 0.2
+# [기존] VAL_RATIO = 0.2
+VAL_VIDEOS = 2      # [변경] 동작마다 검증에 쓸 영상 수 (10개 중 2개 = 20%)
+MIN_VAL_CLIPS = 3   # [추가] 동작마다 검증 조각은 적어도 이만큼
 SEED = 42
 
 OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
@@ -63,106 +70,110 @@ def create_sequences(motion):
     return sequences
 
 
-def split_video_paths(paths, rng):
+def create_shinai_sequences(shinai):
     """
-    Split by video, not by individual sequence.
+    [추가] 실험 1: 가상 죽도 끝점을 관절과 똑같은 창으로 자른다.
+    shinai: (T, 2, 3) = [자루 끝, 죽도 끝] → (N, SEQ_LENGTH, 3)
+    자루 끝은 왼손목(15번 관절)과 같은 값이라 이미 X에 들어 있다. 새로 더할 것은 죽도 끝뿐이다.
     """
-    paths = list(paths)
-    rng.shuffle(paths)
+    tip = shinai[:, 1]
+    return [tip[s:s + SEQ_LENGTH] for s in range(0, len(tip) - SEQ_LENGTH + 1, STRIDE)]
 
-    if len(paths) < 2:
-        raise ValueError(
-            "Each class needs at least two videos "
-            "for train/validation splitting."
-        )
 
-    n_val = max(1, round(len(paths) * VAL_RATIO))
-    n_val = min(n_val, len(paths) - 1)
+def channel_of(row):
+    # "全日本剣道連盟 (해설)"과 "全日本剣道連盟 (공개 시범)"은 같은 채널
+    return row["channel"].split(" (")[0]
 
-    return paths[n_val:], paths[:n_val]
+
+def choose_val_channels(rows, rng):
+    """
+    [기존] 조각 파일을 무작위로 섞어 나눔 → 같은 영상이 학습·검증 양쪽에 들어갈 수 있음
+    [변경] 채널을 통째로 나눔 → 같은 영상, 같은 사람이 양쪽에 들어가지 않음
+
+    동작마다 검증 영상이 정확히 VAL_VIDEOS개가 되는 채널 조합을 모두 찾고,
+    그중 하나를 SEED로 무작위로 고른다. (결과를 보고 고르지 않는다)
+    """
+    labels = sorted({r["label"] for r in rows})
+    channels = sorted({channel_of(r) for r in rows})
+    candidates = []
+    for k in range(1, VAL_VIDEOS * len(labels) + 1):
+        for combo in combinations(channels, k):
+            picked = [r for r in rows if channel_of(r) in combo]
+            if all(
+                len({r["video"] for r in picked if r["label"] == c}) == VAL_VIDEOS
+                and sum(r["label"] == c for r in picked) >= MIN_VAL_CLIPS
+                for c in labels
+            ):
+                candidates.append(combo)
+    if not candidates:
+        raise RuntimeError("No channel combination satisfies the split rule.")
+    print(f"Possible validation sets: {len(candidates)}")
+    return set(candidates[rng.integers(len(candidates))])
 
 
 def build_dataset():
     rng = np.random.default_rng(SEED)
 
-    class_dirs = sorted(
-        p for p in INPUT_DIR.iterdir() if p.is_dir()
-    )
+    with open(TABLE, encoding="utf-8-sig") as f:
+        rows = list(csv.DictReader(f))
+    labels = {c: i for i, c in enumerate(sorted({r["label"] for r in rows}))}
 
-    if not class_dirs:
-        raise RuntimeError(f"No class folders found: {INPUT_DIR}")
+    trainval = [r for r in rows if r["use"] != "테스트"]
+    val_channels = choose_val_channels(trainval, rng)
+    for r in rows:
+        if r["use"] == "테스트":
+            r["split"] = "test"
+        else:
+            r["split"] = "val" if channel_of(r) in val_channels else "train"
 
-    labels = {
-        class_dir.name: i
-        for i, class_dir in enumerate(class_dirs)
-    }
+    # 같은 영상·같은 채널이 두 곳에 들어가지 않았는지 확인 (들어갔으면 멈춘다)
+    for key in (lambda r: r["url"], channel_of):
+        groups = {s: {key(r) for r in rows if r["split"] == s} for s in ("train", "val", "test")}
+        for a, b in combinations(groups, 2):
+            assert not groups[a] & groups[b], f"{a}/{b} overlap: {groups[a] & groups[b]}"
 
-    X_train, y_train = [], []
-    X_val, y_val = [], []
+    split_info = []
+    for split in ("train", "val", "test"):
+        X, y = [], []
+        S = []  # [추가] 죽도 끝. X와 같은 순서
+        for r in (r for r in rows if r["split"] == split):
+            motion = load_raw_keypoints(INPUT_DIR / f"{r['clip']}_target.npy")
 
-    for class_dir in class_dirs:
-        label = labels[class_dir.name]
-        # paths = sorted(class_dir.glob("*.npy"))
-        paths = sorted(list(class_dir.glob("*.npz")) +
-    list(class_dir.glob("*.npy")))
+            # TODO (Optional):
+            # 1. Design custom input features from motion data
+            #    (e.g., joint angles, distances, or velocities).
+            sequences = create_sequences(motion)
+            if not sequences:
+                raise RuntimeError(f"Too short: {r['clip']}")
+            X.extend(sequences)
+            S.extend(create_shinai_sequences(np.load(INPUT_DIR / f"{r['clip']}_shinai.npy")))
+            y.extend([labels[r["label"]]] * len(sequences))
+            # 창마다 어느 조각의 몇 번째 프레임부터인지 남긴다 (실패 분석용)
+            split_info += [
+                {"split": split, "clip": r["clip"], "label": r["label"],
+                 "video": r["video"], "channel": r["channel"], "start_frame": i * STRIDE}
+                for i in range(len(sequences))
+            ]
 
-        train_paths, val_paths = split_video_paths(paths, rng)
+        np.save(OUTPUT_DIR / f"X_{split}.npy", np.asarray(X, dtype=np.float32))
+        assert len(S) == len(X)
+        np.save(OUTPUT_DIR / f"X_{split}_shinai.npy", np.asarray(S, dtype=np.float32))
+        np.save(OUTPUT_DIR / f"y_{split}.npy", np.asarray(y, dtype=np.int64))
+        print(f"\n{split}: X {np.asarray(X).shape}")
+        for c in labels:
+            part = [r for r in rows if r["split"] == split and r["label"] == c]
+            print(f"  {c:5s} videos {len({r['video'] for r in part})}, clips {len(part)}, "
+                  f"windows {sum(v == labels[c] for v in y)}")
 
-        print(f"\nClass: {class_dir.name}")
-        print(f"  Train videos: {len(train_paths)}")
-        print(f"  Val videos:   {len(val_paths)}")
-
-        for split, selected_paths in [
-            ("train", train_paths),
-            ("val", val_paths),
-        ]:
-            for path in selected_paths:
-                motion = load_raw_keypoints(path)
-                
-                # TODO (Optional):
-                # 1. Design custom input features from motion data
-                #    (e.g., joint angles, distances, or velocities).
-                #
-                # 2. Generate labels directly from motion data
-                #    instead of using folder names.
-                
-                sequences = create_sequences(motion)
-
-                if not sequences:
-                    print(f"  Skipped (too short): {path.name}")
-                    continue
-
-                if split == "train":
-                    X_train.extend(sequences)
-                    y_train.extend([label] * len(sequences))
-                else:
-                    X_val.extend(sequences)
-                    y_val.extend([label] * len(sequences))
-
-    if not X_train or not X_val:
-        raise RuntimeError(
-            "No valid training or validation sequences were created."
-        )
-
-    X_train = np.asarray(X_train, dtype=np.float32)
-    X_val = np.asarray(X_val, dtype=np.float32)
-    y_train = np.asarray(y_train, dtype=np.int64)
-    y_val = np.asarray(y_val, dtype=np.int64)
-
-    np.save(OUTPUT_DIR / "X_train.npy", X_train)
-    np.save(OUTPUT_DIR / "y_train.npy", y_train)
-    np.save(OUTPUT_DIR / "X_val.npy", X_val)
-    np.save(OUTPUT_DIR / "y_val.npy", y_val)
+    info = pd.DataFrame(split_info)
+    info.insert(1, "index", info.groupby("split").cumcount())  # X_{split}.npy 안에서의 순서
+    info.to_csv(OUTPUT_DIR / "split_info.csv", index=False, encoding="utf-8-sig")
 
     with open(OUTPUT_DIR / "labels.json", "w", encoding="utf-8") as f:
         json.dump(labels, f, indent=2, ensure_ascii=False)
 
-    print("\nDataset created successfully!")
-    print("X_train:", X_train.shape)
-    print("y_train:", y_train.shape)
-    print("X_val:  ", X_val.shape)
-    print("y_val:  ", y_val.shape)
-    print("Labels: ", labels)
+    print("\nValidation channels:", sorted(val_channels))
+    print("Labels:", labels)
 
 
 if __name__ == "__main__":

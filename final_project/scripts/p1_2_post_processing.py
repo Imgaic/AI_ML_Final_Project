@@ -12,6 +12,7 @@ if ROOT not in sys.path:
 from utils.viser_test import PoseViser
 
 RAW_KEYPOINTS_DIR = os.path.join(ROOT, "data", "raw_keypoints")
+TEST_KEYPOINTS_DIR = os.path.join(ROOT, "data", "test_keypoints")  # [추가] 기말: 테스트 조각도 똑같이 처리
 OUT_DIR = os.path.join(ROOT, "data", "processed")
 
 os.makedirs(OUT_DIR, exist_ok=True)
@@ -30,6 +31,25 @@ def load_raw_keypoints(npz_path):
         pts_seq.append(pts)
 
     return np.array(pts_seq)   # (T,33,3)
+
+
+# ---------------- [추가] 기말: 빠진 프레임 채우기 ----------------
+def fill_missing_frames(npz_path, seq):
+    """
+    BlazePose가 사람을 놓친 프레임은 npz에 아예 없어서, 그대로 이으면 동작이 그만큼 빨라진다.
+    빠진 프레임은 앞뒤로 잡힌 프레임 사이를 직선으로 이어 채운다. (T,33,3) → (T+빠진 수,33,3)
+    맨 앞·맨 뒤가 빠진 경우는 기준이 될 한쪽이 없으므로 채우지 않는다.
+    """
+    frames = np.unique(np.load(npz_path, allow_pickle=True)["data"][:, 0].astype(int))
+    all_frames = np.arange(frames[0], frames[-1] + 1)
+    n_missing = len(all_frames) - len(frames)
+    if n_missing == 0:
+        return seq
+    flat = seq.reshape(len(seq), -1).astype(float)
+    filled = np.stack([np.interp(all_frames, frames, flat[:, k]) for k in range(flat.shape[1])], axis=1)
+    print(f"Filled {n_missing} missing frame(s) → {os.path.basename(npz_path)}")
+    return filled.reshape(len(all_frames), 33, 3)
+# ----------------------------------------------------------
 
 
 def create_height_corrected_target(raw_seq):
@@ -204,7 +224,8 @@ def export_unity_csv(motion, output_path):
 def main():
     # [기존] paths = glob(f"{RAW_KEYPOINTS_DIR}/*.npz")
     # [변경] 순서가 실행마다 같도록 정렬 (인덱스 선택에 필요)
-    paths = sorted(glob(f"{RAW_KEYPOINTS_DIR}/*.npz"))
+    # [변경] 기말: 테스트 조각(test_keypoints)도 같은 처리를 거치게 함
+    paths = sorted(glob(f"{RAW_KEYPOINTS_DIR}/*.npz")) + sorted(glob(f"{TEST_KEYPOINTS_DIR}/*.npz"))
     print(f"Found {len(paths)} raw keypoint files")
 
     processed_now = []  # [추가] 이번 실행에서 새로 처리한 영상 이름
@@ -229,6 +250,7 @@ def main():
         # 1) Load raw BlazePose sequence
         # -------------------------------
         raw_seq = load_raw_keypoints(path)      # (T,33,3)
+        raw_seq = fill_missing_frames(path, raw_seq)  # [추가] 기말
         # [기존] raw_out_path = os.path.join(OUT_DIR, f"{base}_raw.npy")  → 위로 이동
         np.save(raw_out_path, raw_seq)
         print(f"Saved raw → {raw_out_path}")

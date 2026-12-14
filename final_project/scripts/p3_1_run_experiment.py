@@ -1,0 +1,109 @@
+# scripts/p3_1_run_experiment.py
+# 같은 조건을 시드만 바꿔 여러 번 학습해 평균과 흔들림을 본다.
+# 모델·에포크·학습률·배치는 p3_train_mlp.py의 값을 그대로 가져온다.
+# 테스트 데이터는 여기서 절대 읽지 않는다 (마지막 모델이 정해진 뒤 한 번만 사용).
+#
+# 사용: python scripts/p3_1_run_experiment.py exp0_baseline
+#       python scripts/p3_1_run_experiment.py exp1_shinai shinai     ← 관절 + 죽도 끝
+# 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
+import json
+import sys
+from pathlib import Path
+
+import numpy as np
+import pandas as pd
+import torch
+import torch.nn as nn
+from torch.utils.data import DataLoader, TensorDataset
+
+from p3_train_mlp import ActionMLP, BATCH_SIZE, EPOCHS, LEARNING_RATE, DATA_DIR
+
+ROOT = Path(__file__).resolve().parent.parent
+RESULT_DIR = ROOT / "results"
+SEEDS = range(42, 52)
+
+
+def load(split, extras=()):
+    X = np.load(DATA_DIR / f"X_{split}.npy")
+    for e in extras:  # 프레임마다 값을 뒤에 이어 붙인다: (N,30,99) → (N,30,99+3)
+        X = np.concatenate([X, np.load(DATA_DIR / f"X_{split}_{e}.npy")], axis=2)
+    y = np.load(DATA_DIR / f"y_{split}.npy")
+    return torch.tensor(X), torch.tensor(y)
+
+
+def train_one(seed, data):
+    """p3와 같은 학습. 검증 정확도가 가장 높았던 에포크의 예측을 돌려준다."""
+    Xt, yt, Xv, yv = data
+    torch.manual_seed(seed)
+    loader = DataLoader(TensorDataset(Xt, yt), batch_size=BATCH_SIZE, shuffle=True)
+    val_loader = DataLoader(TensorDataset(Xv, yv), batch_size=BATCH_SIZE)
+    model = ActionMLP(input_size=Xt[0].numel(), num_classes=3)
+    optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
+    criterion = nn.CrossEntropyLoss()
+    best = None
+    for epoch in range(EPOCHS):
+        model.train()
+        for X, y in loader:
+            optimizer.zero_grad()
+            criterion(model(X), y).backward()
+            optimizer.step()
+        model.eval()
+        with torch.no_grad():
+            # p3처럼 DataLoader로 검증한다. DataLoader를 돌 때마다 난수를 하나 쓰기 때문에,
+            # 이렇게 해야 같은 시드에서 p3와 똑같은 결과가 나온다.
+            prob = torch.cat([model(X) for X, _ in val_loader]).softmax(1)
+            train_acc = (model(Xt).argmax(1) == yt).float().mean().item()
+        acc = (prob.argmax(1) == yv).float().mean().item()
+        if best is None or acc > best["val_acc"]:
+            best = {"val_acc": acc, "epoch": epoch + 1, "prob": prob.numpy(),
+                    "state": {k: v.clone() for k, v in model.state_dict().items()}}
+    return best, acc, train_acc  # 가장 좋았던 에포크, 마지막 에포크의 검증·학습 정확도
+
+
+def main():
+    name, extras = sys.argv[1], sys.argv[2:]
+    labels = json.load(open(DATA_DIR / "labels.json"))
+    names = sorted(labels, key=labels.get)
+    Xt, yt = load("train", extras)
+    Xv, yv = load("val", extras)
+    y = yv.numpy()
+
+    runs, confusion = [], np.zeros((3, 3), int)
+    probs = []
+    for seed in SEEDS:
+        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv))
+        if seed == SEEDS[0]:
+            torch.save(best["state"], ROOT / "checkpoints" / f"{name}_seed{seed}.pth")
+        pred = best["prob"].argmax(1)
+        np.add.at(confusion, (y, pred), 1)
+        recall = [float((pred[y == i] == i).mean()) for i in range(3)]
+        runs.append({"seed": seed, "best_val_acc": best["val_acc"], "best_epoch": best["epoch"],
+                     "last_val_acc": last_acc, "last_train_acc": train_acc,
+                     "macro_recall": float(np.mean(recall)), **dict(zip(names, recall))})
+        probs.append(best["prob"])
+
+    table = pd.DataFrame(runs)
+    RESULT_DIR.mkdir(exist_ok=True)
+    table.to_csv(RESULT_DIR / f"{name}_runs.csv", index=False)
+    pd.DataFrame(confusion, index=names, columns=names).to_csv(RESULT_DIR / f"{name}_confusion.csv")
+
+    # 검증 창마다 10번 중 몇 번 맞혔는지 (실패 분석용)
+    info = pd.read_csv(DATA_DIR / "split_info.csv", encoding="utf-8-sig")
+    info = info[info["split"] == "val"].reset_index(drop=True)
+    P = np.stack(probs)
+    info["correct_rate"] = (P.argmax(2) == y).mean(0)
+    for i, c in enumerate(names):
+        info[f"prob_{c}"] = P[:, :, i].mean(0).round(3)
+    info.to_csv(RESULT_DIR / f"{name}_val_windows.csv", index=False, encoding="utf-8-sig")
+
+    print("input", tuple(Xt.shape))
+    print(table.round(3).to_string(index=False))
+    print("\nmean ± std")
+    for c in ["best_val_acc", "last_val_acc", "macro_recall", *names]:
+        print(f"  {c:13s} {table[c].mean():.3f} ± {table[c].std():.3f}")
+    print("\nconfusion (row = true, column = predicted, 10 seeds)")
+    print(pd.DataFrame(confusion, index=names, columns=names))
+
+
+if __name__ == "__main__":
+    main()
