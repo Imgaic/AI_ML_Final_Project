@@ -121,6 +121,21 @@ def hand_features(sequence):
     return ((window[:, 15:17] - hip[:, None]) / torso).reshape(SEQ_LENGTH, 6)
 
 
+def tip_feature(sequence, tip):
+    """
+    [추가] 실험 8: 죽도 끝도 두 손과 똑같은 방식으로 바꾼다 (같은 각도로 돌리고, 골반 기준, 몸통 길이 단위).
+    sequence: 방향을 맞추기 전의 (SEQ_LENGTH, 99), tip: (SEQ_LENGTH, 3) → (SEQ_LENGTH, 3)
+    """
+    window = sequence.reshape(SEQ_LENGTH, 33, 3)
+    hip = window[:, 23:25].mean(axis=1)
+    shoulder = window[:, 11:13].mean(axis=1)
+    torso = np.median(np.linalg.norm(shoulder - hip, axis=1))
+    d = (tip - hip) / torso
+    a = np.radians(FACING_ANGLE - body_angle(window))
+    return np.stack([d[:, 0] * np.cos(a) - d[:, 2] * np.sin(a), d[:, 1],
+                     d[:, 0] * np.sin(a) + d[:, 2] * np.cos(a)], axis=1)
+
+
 def channel_of(row):
     # "全日本剣道連盟 (해설)"과 "全日本剣道連盟 (공개 시범)"은 같은 채널
     return row["channel"].split(" (")[0]
@@ -206,6 +221,7 @@ def build_dataset(OUTPUT_DIR=OUTPUT_DIR, extra=False):
         aligned = [align_facing(x) for x in X]
         np.save(OUTPUT_DIR / f"X_{split}_facing.npy", np.asarray(aligned, dtype=np.float32))
         np.save(OUTPUT_DIR / f"X_{split}_hands.npy", np.asarray([hand_features(x) for x in aligned], dtype=np.float32))
+        np.save(OUTPUT_DIR / f"X_{split}_tip.npy", np.asarray([tip_feature(x, s) for x, s in zip(X, S)], dtype=np.float32))
         np.save(OUTPUT_DIR / f"y_{split}.npy", np.asarray(y, dtype=np.int64))
         print(f"\n{split}: X {np.asarray(X).shape}")
         for c in labels:
@@ -219,6 +235,10 @@ def build_dataset(OUTPUT_DIR=OUTPUT_DIR, extra=False):
     np.savez_compressed(OUTPUT_DIR / "train_clips.npz", clips=np.array(train_clips),
                         lengths=np.array([len(m) for m in motions]),
                         motion=np.concatenate(motions).astype(np.float32))
+
+    # [추가] 실험 8: 같은 순서로 이어 붙인 죽도 끝
+    np.save(OUTPUT_DIR / "train_clips_tip.npy", np.concatenate(
+        [np.load(INPUT_DIR / f"{c}_shinai.npy")[:, 1] for c in train_clips]).astype(np.float32))
 
     info = pd.DataFrame(split_info)
     info.insert(1, "index", info.groupby("split").cumcount())  # X_{split}.npy 안에서의 순서

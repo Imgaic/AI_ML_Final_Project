@@ -11,6 +11,7 @@
 #       python scripts/p3_1_run_experiment.py exp5_augment --base hands --model cnn --augment
 #       (실험 6은 여기에 --layers 1 또는 3)
 #       python scripts/p3_1_run_experiment.py exp7_more_people --base hands --model cnn --augment --layers 3 --data dataset_extra
+#       python scripts/p3_1_run_experiment.py exp8_shinai_cnn --base hands --add tip --model cnn --augment --layers 3 --data dataset_extra
 # 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
 import argparse
 import json
@@ -25,7 +26,7 @@ from torch.utils.data import DataLoader, TensorDataset
 
 from p3_train_mlp import ActionMLP, BATCH_SIZE, EPOCHS, LEARNING_RATE, DATA_DIR
 
-from p2_create_dataset import SEQ_LENGTH, align_facing, hand_features
+from p2_create_dataset import SEQ_LENGTH, align_facing, hand_features, tip_feature
 
 ActionCNN1D = import_module("p3_0_models").ActionCNN1D
 
@@ -50,28 +51,33 @@ class HandAugmenter:
     실험 5: 에포크마다 학습 창을 조금씩 다르게 다시 만든다. 창 개수와 라벨은 그대로다.
     검증·테스트에는 쓰지 않는다. 좌우는 뒤집지 않는다.
     """
-    def __init__(self, seed):
+    def __init__(self, seed, tip=False):  # tip: 실험 8, 죽도 끝도 함께 만든다
         d = np.load(DATA_DIR / "train_clips.npz")
         ends = np.cumsum(d["lengths"])
         motion = {c: d["motion"][e - n:e] for c, n, e in zip(d["clips"], d["lengths"], ends)}
+        tips = np.load(DATA_DIR / "train_clips_tip.npy") if tip else None
+        self.tips = {c: tips[e - n:e] for c, n, e in zip(d["clips"], d["lengths"], ends)} if tip else {}
         info = pd.read_csv(DATA_DIR / "split_info.csv", encoding="utf-8-sig")
         info = info[info["split"] == "train"]
-        self.items = [(motion[c], s) for c, s in zip(info["clip"], info["start_frame"])]
+        self.items = [(motion[c], self.tips.get(c), s) for c, s in zip(info["clip"], info["start_frame"])]
         self.rng = np.random.default_rng(seed)
 
-    def window(self, motion, start):
+    def window(self, motion, tip, start):
         w = motion[start:start + SEQ_LENGTH].reshape(SEQ_LENGTH, 99)
-        return hand_features(align_facing(w))
+        hands = hand_features(align_facing(w))
+        if tip is None:
+            return hands
+        return np.concatenate([hands, tip_feature(w, tip[start:start + SEQ_LENGTH])], axis=1)
 
     def __call__(self):
         out = []
-        for motion, start in self.items:
+        for motion, tip, start in self.items:
             shifted = start + self.rng.integers(-SHIFT, SHIFT + 1)
-            h = self.window(motion, int(np.clip(shifted, 0, len(motion) - SEQ_LENGTH))).reshape(SEQ_LENGTH, 2, 3)
+            h = self.window(motion, tip, int(np.clip(shifted, 0, len(motion) - SEQ_LENGTH))).reshape(SEQ_LENGTH, -1, 3)
             a = np.radians(self.rng.uniform(-ROTATE, ROTATE))
             x, z = h[..., 0].copy(), h[..., 2].copy()
             h[..., 0], h[..., 2] = x * np.cos(a) - z * np.sin(a), x * np.sin(a) + z * np.cos(a)
-            out.append((h + self.rng.normal(0, NOISE, h.shape)).reshape(SEQ_LENGTH, 6))
+            out.append((h + self.rng.normal(0, NOISE, h.shape)).reshape(SEQ_LENGTH, -1))
         return torch.tensor(np.asarray(out, dtype=np.float32))
 
 
@@ -85,7 +91,7 @@ def train_one(seed, data, kind="mlp", layers=2, augment=False):
     """p3와 같은 학습. 검증 정확도가 가장 높았던 에포크의 예측을 돌려준다."""
     Xt, yt, Xv, yv = data
     torch.manual_seed(seed)
-    augmenter = HandAugmenter(seed) if augment else None
+    augmenter = HandAugmenter(seed, tip=Xt.shape[2] == 9) if augment else None
     X_epoch = Xt.clone()
     loader = DataLoader(TensorDataset(X_epoch, yt), batch_size=BATCH_SIZE, shuffle=True)
     val_loader = DataLoader(TensorDataset(Xv, yv), batch_size=BATCH_SIZE)
@@ -127,8 +133,8 @@ def main():
     parser.add_argument("--epochs", type=int, default=EPOCHS)
     args = parser.parse_args()
     DATA_DIR, EPOCHS = ROOT / "data" / args.data, args.epochs
-    if args.augment and (args.base != "hands" or args.add):
-        parser.error("--augment is only defined for --base hands")
+    if args.augment and (args.base != "hands" or args.add not in ([], ["tip"])):
+        parser.error("--augment is only defined for --base hands [--add tip]")
     name = args.name
     labels = json.load(open(DATA_DIR / "labels.json"))
     names = sorted(labels, key=labels.get)
