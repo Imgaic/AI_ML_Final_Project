@@ -12,6 +12,7 @@
 #       (실험 6은 여기에 --layers 1 또는 3)
 #       python scripts/p3_1_run_experiment.py exp7_more_people --base hands --model cnn --augment --layers 3 --data dataset_extra
 #       python scripts/p3_1_run_experiment.py exp8_shinai_cnn --base hands --add tip --model cnn --augment --layers 3 --data dataset_extra
+#       (실험 9는 실험 7 명령에 --dropout 0.2 또는 0.5)
 # 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
 import argparse
 import json
@@ -81,13 +82,13 @@ class HandAugmenter:
         return torch.tensor(np.asarray(out, dtype=np.float32))
 
 
-def make_model(kind, X, layers=2):
+def make_model(kind, X, layers=2, dropout=0.0):
     if kind == "cnn":
-        return ActionCNN1D(channels=X.shape[2], num_classes=3, layers=layers)
+        return ActionCNN1D(channels=X.shape[2], num_classes=3, layers=layers, dropout=dropout)
     return ActionMLP(input_size=X[0].numel(), num_classes=3)
 
 
-def train_one(seed, data, kind="mlp", layers=2, augment=False):
+def train_one(seed, data, kind="mlp", layers=2, augment=False, dropout=0.0):
     """p3와 같은 학습. 검증 정확도가 가장 높았던 에포크의 예측을 돌려준다."""
     Xt, yt, Xv, yv = data
     torch.manual_seed(seed)
@@ -95,7 +96,7 @@ def train_one(seed, data, kind="mlp", layers=2, augment=False):
     X_epoch = Xt.clone()
     loader = DataLoader(TensorDataset(X_epoch, yt), batch_size=BATCH_SIZE, shuffle=True)
     val_loader = DataLoader(TensorDataset(Xv, yv), batch_size=BATCH_SIZE)
-    model = make_model(kind, Xt, layers)
+    model = make_model(kind, Xt, layers, dropout)
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
     criterion = nn.CrossEntropyLoss()
     best = None
@@ -129,6 +130,7 @@ def main():
     parser.add_argument("--model", choices=["mlp", "cnn"], default="mlp")
     parser.add_argument("--layers", type=int, default=2)
     parser.add_argument("--augment", action="store_true")
+    parser.add_argument("--dropout", type=float, default=0.0)  # 실험 9
     parser.add_argument("--data", default="dataset")       # 실험 7: dataset_extra
     parser.add_argument("--epochs", type=int, default=EPOCHS)
     args = parser.parse_args()
@@ -145,7 +147,7 @@ def main():
     runs, confusion = [], np.zeros((3, 3), int)
     probs = []
     for seed in SEEDS:
-        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv), args.model, args.layers, args.augment)
+        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv), args.model, args.layers, args.augment, args.dropout)
         if seed == SEEDS[0]:
             torch.save(best["state"], ROOT / "checkpoints" / f"{name}_seed{seed}.pth")
         pred = best["prob"].argmax(1)
