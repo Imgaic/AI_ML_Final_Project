@@ -1,66 +1,95 @@
-# AI_ML_Final_Project
+# 검도 타격 분류 (머리 · 손목 · 허리)
 
-AI&ML 수업 기말 프로젝트 코드입니다. 주제는 **검도 머리·손목·허리 치기 분류**이고, 기말 준비 과제인 과제 2(MNIST)와 과제 3(3D 모션 데이터 후처리)도 함께 들어 있습니다.
+AI&ML 기말 프로젝트입니다. 영상에서 MediaPipe BlazePose로 뽑은 3D 관절을 보고, 검도의 **머리치기(men) · 손목치기(kote) · 허리치기(do)** 를 구분합니다.
 
-## 폴더 구조
+## 1. 설치
 
-```
-final_project/                 수업에서 받은 기말 프로젝트 코드 (과제마다 고쳐 가며 사용)
-  scripts/
-    p1_create_raw_keypoints.py   유튜브 영상 → MediaPipe BlazePose 3D 관절 33개 추출
-    p1_2_post_processing.py      후처리 (과제 3에서 수정)
-    p2_create_dataset.py         학습용 데이터셋 만들기
-    p3_train_mlp.py / p4_predict.py
-    ex2_mnist.py, predict_handwriting.py, my_digits/, results/   과제 2 (MNIST)
-  utils/viser_test.py            Viser 3D 시각화 (과제 3에서 수정)
-  data/raw_keypoints/            추출한 관절 (.npz)
-  data/processed/                후처리 결과 (_raw / _target / _shinai)
-  environment.yml                conda 환경
-assignment2_mnist/               과제 2 원본 코드
-assignment3_motion/              과제 3 분석 스크립트, 그림, 원본 코드, Unity 스크립트
-```
-
-## 과제 3: 3D Motion Data Post-Processing
-
-영상: Kendo striking practice #shorts #kendobasics (유튜브 쇼츠, 주소는 `p1_create_raw_keypoints.py`의 `url_list`)
-
-### 문제
-1. BlazePose는 사람 관절만 찾아서, 분류의 핵심 단서인 **죽도**가 데이터에 없음
-2. 손목 두 개로 죽도를 만들었더니, 옆에서 찍은 영상인데도 죽도가 **카메라 쪽으로 기울어짐** (깊이 추정 오차)
-
-### 바꾼 코드
-수정한 줄에는 `# [기존]` / `# [추가]` (C#은 `// [추가]`) 주석을 달았습니다. 수정 전 파일은 `assignment3_motion/originals/`에 있습니다.
-
-| 파일 | 바꾼 부분 |
-|---|---|
-| `final_project/scripts/p1_2_post_processing.py` | `create_shinai`: 왼손목 → 오른손목 방향으로 1.2 m 가상 죽도 계산<br>`DEPTH_SCALE = 0.0`: 죽도 방향의 깊이(z) 성분을 버리고 길이를 다시 1.2 m로 맞춤<br>`SMOOTH_WINDOW = 5`, `smooth_along_time`: 죽도 방향을 앞뒤 2프레임씩, 모두 5프레임 평균<br>`export_shinai_csv`: Unity용 죽도 파일 저장<br>관절 33개 파일은 그대로 두고 `_shinai.npy`, `_shinai.csv`로 따로 저장 |
-| `final_project/utils/viser_test.py` | 죽도 그리기, raw(왼쪽)와 후처리 결과 + 죽도(오른쪽)를 나란히 재생, 영상과 같은 방향의 카메라 |
-| `assignment3_motion/unity/BlazeDataExtraction.cs` | `_shinai.csv`를 읽어 캐릭터 왼손에 죽도(원기둥)를 붙임. 길이 = 캐릭터 몸통 × 2.52 |
-| `assignment3_motion/unity/BlazePoseDataFile.cs` | 파일 목록에서 `_shinai.csv`를 빼고, 선택한 파일 경로를 알려 주는 함수 추가 |
-
-### 깊이 비율·평균 프레임 수를 고른 근거
-- `assignment3_motion/compare_depth_scale.py`: 깊이 1.0 / 0.5 / 0을 영상에서 잰 "죽도 길이 ÷ 몸통 길이"와 비교 → 평균 차이 0.72 / 0.49 / 0.39
-- `assignment3_motion/compare_smoothing.py`: 평균 프레임 수 1·3·5·7·9 비교 → 5부터 흔들림이 거의 안 줄고, 7부터 진짜 움직임이 앞당겨짐
-
-### 전후 비교 그림
-- `assignment3_motion/figures/viser_before_after.png`: Viser (왼쪽 raw, 오른쪽 바닥 맞추기 + 죽도)
-- `assignment3_motion/figures/fig_before_after.png`: 같은 순간의 영상 / raw / 후처리 결과 옆모습
-- `assignment3_motion/figures/unity_shinai.png`: Unity 캐릭터와 죽도
-
-## 실행 방법
+Python **3.9**에서 확인했습니다.
 
 ```bash
-conda env create -f final_project/environment.yml
-conda activate ai_ml_final
+git clone https://github.com/Imgaic/AI_ML_Final_Project.git
+cd AI_ML_Final_Project
+python -m venv .venv && source .venv/bin/activate    # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
 cd final_project
-python scripts/p1_create_raw_keypoints.py   # 영상 내려받기 + 관절 추출 (data/raw_keypoints에 이미 결과가 있음)
-python scripts/p1_2_post_processing.py      # 후처리 + 죽도 → 번호를 고르면 Viser 실행
 ```
 
-Viser는 브라우저에서 `http://localhost:8080`으로 열립니다 (포트가 사용 중이면 8081, 8082).
+아래 명령은 모두 `final_project` 폴더에서 실행합니다. 영상은 필요 없습니다. 저장소에 있는 관절 파일에서 시작합니다.
 
-Unity는 `assignment3_motion/unity/`의 두 스크립트를 수업에서 받은 Unity 프로젝트의 같은 이름 파일과 바꾸고, `data/processed`의 `_target.csv`와 `_shinai.csv`를 같은 폴더에 둡니다.
+## 2. 데모 (학습된 모델로 예측)
 
-## 올리지 않은 파일
-- 유튜브 영상 원본 (`data/raw_videos`): 다른 사람이 올린 영상이라 제외. `p1_create_raw_keypoints.py`로 다시 내려받을 수 있습니다
-- MNIST 데이터, 학습한 모델 가중치(`.pt`): 크기가 커서 제외. 코드를 실행하면 다시 만들어집니다
+```bash
+python scripts/p4_predict.py                     # 테스트 조각 9개 예측
+python scripts/p4_2_predict_my_videos.py         # 직접 찍은 영상 30타격 예측
+python scripts/p4_predict.py data/test_keypoints/test_men_1.npz --view   # 3D로 재생 (http://localhost:8080, 끝내기 Ctrl+C)
+```
+
+출력 예: `test_men_1 → men (do 0.15 kote 0.04 men 0.81)`
+
+## 3. 학습 다시 하기
+
+순서는 **p1_2 → p2 → p3 → p4** 입니다.
+
+```bash
+echo q | python scripts/p1_2_post_processing.py  # 후처리 (q: 3D 재생 없이 끝내기)
+python scripts/p2_create_dataset.py              # 데이터셋 만들기
+python scripts/p3_train_mlp.py                   # 제공된 기본 MLP
+python scripts/p3_1_run_experiment.py exp7_more_people --base hands --model cnn --layers 3 --augment --data dataset_extra   # 최종 모델 (시드 10개)
+python scripts/p4_predict.py                     # 예측
+```
+
+실험 전체를 한 번에 다시 만들려면 `sh run_all.sh`를 실행합니다. 난수 시드를 고정했습니다.
+
+## 4. 결과 요약
+
+최종 모델: 두 손의 위치(30프레임 × 6개 값) → 3층 1D-CNN. 검증 정확도는 시드 10개의 평균입니다.
+
+| 실험 | 바꾼 것 | 검증 정확도 |
+|---|---|---|
+| 기준 | 관절 33개 전체, 제공된 MLP | 51.1% |
+| 1 | 가상 죽도 끝 추가 | 51.1% |
+| 2 | 몸이 향한 방향 맞추기 | 44.4% |
+| 3 | 두 손의 위치만 사용 | 50.6% |
+| 4 | MLP → 1D-CNN (2층) | 51.1% |
+| 5 | 학습 데이터 증강 | 53.1% |
+| 6 | CNN 1층 / 3층 | 41.1% / 56.4% |
+| **7** | **새 사람 5명의 영상을 학습에 추가 (최종)** | **69.4%** |
+| 8 | 가상 죽도 끝 다시 추가 | 60.6% |
+| 9 | 드롭아웃 0.2 / 0.5 | 68.9% / 67.5% |
+
+| 테스트 (학습·검증에 쓰지 않음) | 맞힌 수 | 머리 | 손목 | 허리 |
+|---|---|---|---|---|
+| 유튜브 영상 (다른 채널) | 5 / 9 | 3/3 | 0/3 | 2/3 |
+| 직접 찍은 영상 | 19 / 30 | 10/10 | 1/10 | 8/10 |
+
+머리는 잘 구분하지만, 손목과 허리는 새로운 사람에게서 구분하지 못합니다. 두 손의 높이가 비슷하고, 차이를 만드는 죽도의 각도가 관절에는 없기 때문으로 봅니다.
+
+## 5. 데이터
+
+- 출처와 자른 구간: `final_project/data/clip_sources.csv` (조각마다 영상 주소, 시작·타격·끝 시각, 남긴 화면 범위)
+- 동작마다 학습 영상 13개, 검증 영상 2개이며 **채널 단위로** 나눠 같은 사람이 양쪽에 들어가지 않습니다.
+- 원본 영상은 올리지 않고 관절만 올렸습니다.
+
+| 폴더 | 내용 |
+|---|---|
+| `data/raw_keypoints/` | 학습·검증 조각의 관절 (BlazePose 출력 그대로) |
+| `data/test_keypoints/` | 테스트 조각의 관절. `my_videos/`는 직접 찍은 영상 |
+| `data/dataset/` | 실험 1~6의 데이터셋 |
+| `data/dataset_extra/` | 실험 7~9의 데이터셋 (학습에 새 사람 추가, 검증·테스트는 같음) |
+| `checkpoints/` | 실험마다 시드 42의 모델. 최종 모델은 `exp7_more_people_seed42.pth` |
+| `results/` | 실험별 시드 10개의 결과, 혼동 행렬, 테스트 결과 |
+
+## 6. 코드
+
+| 파일 (`final_project/scripts/`) | 하는 일 |
+|---|---|
+| `p1_create_raw_keypoints.py` | 영상 → 관절 33개 (수업 제공 코드) |
+| `p1_0_extract_clips.py` | 자른 영상들을 위 함수에 그대로 넣기 (영상이 있을 때만) |
+| `p1_2_post_processing.py` | 빠진 프레임 채우기, 바닥 맞추기, 가상 죽도 |
+| `p2_create_dataset.py` | 30프레임 창으로 자르기, 채널 단위 분할, 방향 맞추기, 두 손의 위치 |
+| `p3_train_mlp.py` / `p3_0_models.py` | 제공된 MLP / 1D-CNN |
+| `p3_1_run_experiment.py` | 실험 실행 (시드 10개) |
+| `p3_2_learning_curve.py` | 학습에 쓰는 사람 수를 줄여 본 실험 |
+| `p4_predict.py`, `p4_1` ~ `p4_3` | 예측, 테스트 평가, 실패 원인 분석 |
+
+`assignment2_mnist/`, `assignment3_motion/`은 기말 전에 한 과제 2(MNIST)와 과제 3(3D 모션 후처리)입니다.

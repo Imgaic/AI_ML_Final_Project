@@ -20,14 +20,17 @@ assignment3_motion/ppt_build/
 final_project/scripts/data/
 final_project/scripts/_backup_before_merge/
 
-# 영상 원본: 다른 사람이 올린 유튜브 영상이라 올리지 않음
-# (p1_create_raw_keypoints.py의 url_list로 다시 내려받을 수 있음)
+# 영상 원본은 올리지 않음 (출처와 자른 구간은 final_project/data/clip_sources.csv)
 final_project/data/raw_videos/
 
 # 보고서용 중간 캡처 (잘라낸 viser_before_after.png만 사용)
 assignment3_motion/figures/render.png
 
-# 영상 전체 키포인트·후처리 중간 파일 (크고, p1·p1_2로 다시 만들 수 있음)
-# 학습에는 클래스 폴더(men/kote/do)에 잘라 넣은 .npy만 쓴다
+# 학습·검증에 쓰는 조각의 관절(men_*, kote_*, do_*)만 올린다. 영상 전체의 관절은 쓰지 않으므로 제외
 final_project/data/raw_keypoints/*.npz
+!final_project/data/raw_keypoints/men_*.npz
+!final_project/data/raw_keypoints/kote_*.npz
+!final_project/data/raw_keypoints/do_*.npz
+final_project/data/test_keypoints/full/
+# 후처리 중간 파일 (p1_2로 다시 만들 수 있음)
 final_project/data/processed/
