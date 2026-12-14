@@ -7,9 +7,11 @@
 #       python scripts/p3_1_run_experiment.py exp1_shinai --add shinai    ← 관절 + 죽도 끝
 #       python scripts/p3_1_run_experiment.py exp2_facing --base facing   ← 방향을 맞춘 관절
 #       python scripts/p3_1_run_experiment.py exp3_hands --base hands     ← 두 손의 위치만
+#       python scripts/p3_1_run_experiment.py exp4_cnn --base hands --model cnn   ← 모델만 1D-CNN
 # 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
 import argparse
 import json
+from importlib import import_module
 from pathlib import Path
 
 import numpy as np
@@ -19,6 +21,8 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from p3_train_mlp import ActionMLP, BATCH_SIZE, EPOCHS, LEARNING_RATE, DATA_DIR
+
+ActionCNN1D = import_module("p3_0_models").ActionCNN1D
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULT_DIR = ROOT / "results"
@@ -33,13 +37,19 @@ def load(split, base="", extras=()):
     return torch.tensor(X), torch.tensor(y)
 
 
-def train_one(seed, data):
+def make_model(kind, X):
+    if kind == "cnn":
+        return ActionCNN1D(channels=X.shape[2], num_classes=3)
+    return ActionMLP(input_size=X[0].numel(), num_classes=3)
+
+
+def train_one(seed, data, kind="mlp"):
     """p3와 같은 학습. 검증 정확도가 가장 높았던 에포크의 예측을 돌려준다."""
     Xt, yt, Xv, yv = data
     torch.manual_seed(seed)
     loader = DataLoader(TensorDataset(Xt, yt), batch_size=BATCH_SIZE, shuffle=True)
     val_loader = DataLoader(TensorDataset(Xv, yv), batch_size=BATCH_SIZE)
-    model = ActionMLP(input_size=Xt[0].numel(), num_classes=3)
+    model = make_model(kind, Xt)
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
     criterion = nn.CrossEntropyLoss()
     best = None
@@ -67,6 +77,7 @@ def main():
     parser.add_argument("name")
     parser.add_argument("--base", default="")
     parser.add_argument("--add", nargs="*", default=[])
+    parser.add_argument("--model", choices=["mlp", "cnn"], default="mlp")
     args = parser.parse_args()
     name = args.name
     labels = json.load(open(DATA_DIR / "labels.json"))
@@ -78,7 +89,7 @@ def main():
     runs, confusion = [], np.zeros((3, 3), int)
     probs = []
     for seed in SEEDS:
-        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv))
+        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv), args.model)
         if seed == SEEDS[0]:
             torch.save(best["state"], ROOT / "checkpoints" / f"{name}_seed{seed}.pth")
         pred = best["prob"].argmax(1)
@@ -103,7 +114,8 @@ def main():
         info[f"prob_{c}"] = P[:, :, i].mean(0).round(3)
     info.to_csv(RESULT_DIR / f"{name}_val_windows.csv", index=False, encoding="utf-8-sig")
 
-    print("input", tuple(Xt.shape))
+    n_params = sum(p.numel() for p in make_model(args.model, Xt).parameters())
+    print("input", tuple(Xt.shape), "| model", args.model, "| params", n_params)
     print(table.round(3).to_string(index=False))
     print("\nmean ± std")
     for c in ["best_val_acc", "last_val_acc", "macro_recall", *names]:
