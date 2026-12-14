@@ -34,3 +34,6 @@ final_project/data/raw_keypoints/*.npz
 final_project/data/test_keypoints/full/
 # 후처리 중간 파일 (p1_2로 다시 만들 수 있음)
 final_project/data/processed/
+
+# E-class에만 내는 파일 (보고서, 시연 영상)
+submission/
