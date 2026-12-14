@@ -22,6 +22,14 @@ $RUN exp8_shinai_cnn     $CNN3 --data dataset_extra --add tip
 $RUN exp9_dropout0.2     $CNN3 --data dataset_extra --dropout 0.2
 $RUN exp9_dropout0.5     $CNN3 --data dataset_extra --dropout 0.5
 
+RNN="--base hands --augment --data dataset_extra"
+$RUN exp10_rnn                 $RNN --model rnn  --hidden 32
+$RUN exp10_rnn_same_size       $RNN --model rnn  --hidden 100        # CNN과 파라미터 수를 맞춤
+$RUN exp10_lstm_same_size      $RNN --model lstm --hidden 48
+$RUN exp10_rnn_ep90            $RNN --model rnn  --hidden 32  --epochs 90
+$RUN exp10_rnn_same_size_ep90  $RNN --model rnn  --hidden 100 --epochs 90
+$RUN exp10_cnn_ep90            $CNN3 --data dataset_extra --epochs 90
+
 python scripts/p4_1_evaluate_test.py               # 유튜브 테스트
 python scripts/p4_2_predict_my_videos.py           # 직접 찍은 테스트
 python scripts/p4_3_failure_analysis.py            # 실패 원인 분석

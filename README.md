@@ -56,6 +56,9 @@ python scripts/p4_predict.py                     # 예측
 | **7** | **새 사람 5명의 영상을 학습에 추가 (최종)** | **69.4%** |
 | 8 | 가상 죽도 끝 다시 추가 | 60.6% |
 | 9 | 드롭아웃 0.2 / 0.5 | 68.9% / 67.5% |
+| 10 | 1D-CNN → RNN (파라미터 수 비슷하게) | 66.9% |
+
+실험 10에서 90에포크로 늘리면 RNN 72.2%, 1D-CNN 71.7%로 비슷했습니다. 더 작은 RNN(32개)은 30에포크 63.6%, 90에포크 69.4%, LSTM은 30에포크 63.3%였습니다. 실험 9와 10은 테스트 뒤에 검증 데이터로만 비교했고, 최종 모델은 바꾸지 않았습니다.
 
 | 테스트 (학습·검증에 쓰지 않음) | 맞힌 수 | 머리 | 손목 | 허리 |
 |---|---|---|---|---|
@@ -75,7 +78,7 @@ python scripts/p4_predict.py                     # 예측
 | `data/raw_keypoints/` | 학습·검증 조각의 관절 (BlazePose 출력 그대로) |
 | `data/test_keypoints/` | 테스트 조각의 관절. `my_videos/`는 직접 찍은 영상 |
 | `data/dataset/` | 실험 1~6의 데이터셋 |
-| `data/dataset_extra/` | 실험 7~9의 데이터셋 (학습에 새 사람 추가, 검증·테스트는 같음) |
+| `data/dataset_extra/` | 실험 7~10의 데이터셋 (학습에 새 사람 추가, 검증·테스트는 같음) |
 | `checkpoints/` | 실험마다 시드 42의 모델. 최종 모델은 `exp7_more_people_seed42.pth` |
 | `results/` | 실험별 시드 10개의 결과, 혼동 행렬, 테스트 결과 |
 
@@ -87,7 +90,7 @@ python scripts/p4_predict.py                     # 예측
 | `p1_0_extract_clips.py` | 자른 영상들을 위 함수에 그대로 넣기 (영상이 있을 때만) |
 | `p1_2_post_processing.py` | 빠진 프레임 채우기, 바닥 맞추기, 가상 죽도 |
 | `p2_create_dataset.py` | 30프레임 창으로 자르기, 채널 단위 분할, 방향 맞추기, 두 손의 위치 |
-| `p3_train_mlp.py` / `p3_0_models.py` | 제공된 MLP / 1D-CNN |
+| `p3_train_mlp.py` / `p3_0_models.py` | 제공된 MLP / 1D-CNN, RNN |
 | `p3_1_run_experiment.py` | 실험 실행 (시드 10개) |
 | `p3_2_learning_curve.py` | 학습에 쓰는 사람 수를 줄여 본 실험 |
 | `p4_predict.py`, `p4_1` ~ `p4_3` | 예측, 테스트 평가, 실패 원인 분석 |

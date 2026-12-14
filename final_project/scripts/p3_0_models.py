@@ -25,3 +25,18 @@ class ActionCNN1D(nn.Module):
     def forward(self, x):
         x = self.conv(x.transpose(1, 2))   # (N,30,C) → (N,C,30) → (N,32,30)
         return self.classifier(self.dropout(x.amax(dim=2)))  # 시간 방향 max pooling → (N,32) → (N,3)
+
+
+class ActionRNN(nn.Module):
+    """
+    실험 10: 첫 프레임부터 차례로 읽으며 앞의 내용을 기억하는 모델 (11주차 SimpleRNN).
+    입력 (N, 30, C)를 다 읽은 뒤의 마지막 기억(hidden)만 보고 답한다.
+    """
+    def __init__(self, channels, num_classes=3, hidden=32, cell="rnn"):
+        super().__init__()
+        self.rnn = (nn.LSTM if cell == "lstm" else nn.RNN)(channels, hidden, batch_first=True)
+        self.classifier = nn.Linear(hidden, num_classes)
+
+    def forward(self, x):
+        out, _ = self.rnn(x)                 # (N,30,C) → (N,30,hidden)
+        return self.classifier(out[:, -1])   # 마지막 프레임까지 읽은 기억 → (N,3)

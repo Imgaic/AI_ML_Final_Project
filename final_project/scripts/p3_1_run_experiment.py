@@ -13,6 +13,7 @@
 #       python scripts/p3_1_run_experiment.py exp7_more_people --base hands --model cnn --augment --layers 3 --data dataset_extra
 #       python scripts/p3_1_run_experiment.py exp8_shinai_cnn --base hands --add tip --model cnn --augment --layers 3 --data dataset_extra
 #       (실험 9는 실험 7 명령에 --dropout 0.2 또는 0.5)
+#       python scripts/p3_1_run_experiment.py exp10_rnn --base hands --model rnn --hidden 32 --augment --data dataset_extra
 # 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
 import argparse
 import json
@@ -30,6 +31,7 @@ from p3_train_mlp import ActionMLP, BATCH_SIZE, EPOCHS, LEARNING_RATE, DATA_DIR
 from p2_create_dataset import SEQ_LENGTH, align_facing, hand_features, tip_feature
 
 ActionCNN1D = import_module("p3_0_models").ActionCNN1D
+ActionRNN = import_module("p3_0_models").ActionRNN
 
 ROOT = Path(__file__).resolve().parent.parent
 RESULT_DIR = ROOT / "results"
@@ -82,13 +84,15 @@ class HandAugmenter:
         return torch.tensor(np.asarray(out, dtype=np.float32))
 
 
-def make_model(kind, X, layers=2, dropout=0.0):
+def make_model(kind, X, layers=2, dropout=0.0, hidden=32):
+    if kind in ("rnn", "lstm"):  # 실험 10
+        return ActionRNN(channels=X.shape[2], num_classes=3, hidden=hidden, cell=kind)
     if kind == "cnn":
         return ActionCNN1D(channels=X.shape[2], num_classes=3, layers=layers, dropout=dropout)
     return ActionMLP(input_size=X[0].numel(), num_classes=3)
 
 
-def train_one(seed, data, kind="mlp", layers=2, augment=False, dropout=0.0):
+def train_one(seed, data, kind="mlp", layers=2, augment=False, dropout=0.0, hidden=32):
     """p3와 같은 학습. 검증 정확도가 가장 높았던 에포크의 예측을 돌려준다."""
     Xt, yt, Xv, yv = data
     torch.manual_seed(seed)
@@ -96,7 +100,7 @@ def train_one(seed, data, kind="mlp", layers=2, augment=False, dropout=0.0):
     X_epoch = Xt.clone()
     loader = DataLoader(TensorDataset(X_epoch, yt), batch_size=BATCH_SIZE, shuffle=True)
     val_loader = DataLoader(TensorDataset(Xv, yv), batch_size=BATCH_SIZE)
-    model = make_model(kind, Xt, layers, dropout)
+    model = make_model(kind, Xt, layers, dropout, hidden)
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
     criterion = nn.CrossEntropyLoss()
     best = None
@@ -127,8 +131,9 @@ def main():
     parser.add_argument("name")
     parser.add_argument("--base", default="")
     parser.add_argument("--add", nargs="*", default=[])
-    parser.add_argument("--model", choices=["mlp", "cnn"], default="mlp")
+    parser.add_argument("--model", choices=["mlp", "cnn", "rnn", "lstm"], default="mlp")
     parser.add_argument("--layers", type=int, default=2)
+    parser.add_argument("--hidden", type=int, default=32)  # 실험 10: RNN이 기억하는 숫자의 수
     parser.add_argument("--augment", action="store_true")
     parser.add_argument("--dropout", type=float, default=0.0)  # 실험 9
     parser.add_argument("--data", default="dataset")       # 실험 7: dataset_extra
@@ -147,7 +152,7 @@ def main():
     runs, confusion = [], np.zeros((3, 3), int)
     probs = []
     for seed in SEEDS:
-        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv), args.model, args.layers, args.augment, args.dropout)
+        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv), args.model, args.layers, args.augment, args.dropout, args.hidden)
         if seed == SEEDS[0]:
             torch.save(best["state"], ROOT / "checkpoints" / f"{name}_seed{seed}.pth")
         pred = best["prob"].argmax(1)
@@ -172,7 +177,7 @@ def main():
         info[f"prob_{c}"] = P[:, :, i].mean(0).round(3)
     info.to_csv(RESULT_DIR / f"{name}_val_windows.csv", index=False, encoding="utf-8-sig")
 
-    n_params = sum(p.numel() for p in make_model(args.model, Xt, args.layers).parameters())
+    n_params = sum(p.numel() for p in make_model(args.model, Xt, args.layers, hidden=args.hidden).parameters())
     print("input", tuple(Xt.shape), "| model", args.model, "| params", n_params)
     print(table.round(3).to_string(index=False))
     print("\nmean ± std")
