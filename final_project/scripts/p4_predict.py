@@ -1,4 +1,11 @@
-
+# scripts/p4_predict.py
+# 관절 파일(.npz)을 넣으면 머리(men)·손목(kote)·허리(do) 중 무엇인지 예측한다.
+# [변경] 기말: 테니스 예시 → 검도, MLP → 최종 모델(실험 7의 1D-CNN)
+#
+# 사용: python scripts/p4_predict.py                                  ← data/test_keypoints의 조각 전부
+#       python scripts/p4_predict.py data/test_keypoints/test_men_1.npz          ← 파일 지정
+#       python scripts/p4_predict.py data/test_keypoints/test_men_1.npz --view   ← Unity용 CSV 저장 + Viser로 재생
+import argparse
 from pathlib import Path
 import sys
 import json
@@ -16,57 +23,39 @@ sys.path.insert(0, str(ROOT / "scripts"))
 from utils.viser_test import PoseViser
 from importlib import import_module
 
-# Import the same model used during training
-ActionMLP = import_module("p3_train_mlp").ActionMLP
+# [기존] ActionMLP = import_module("p3_train_mlp").ActionMLP
+# [변경] 최종 모델과, 학습 때 쓴 전처리 함수를 그대로 가져온다 (예측 때만 처리가 달라지는 일을 막으려고)
+ActionCNN1D = import_module("p3_0_models").ActionCNN1D
+p1_2 = import_module("p1_2_post_processing")
+p2 = import_module("p2_create_dataset")
 
-MODEL_PATH = ROOT / "checkpoints" / "best_mlp.pth"
-LABEL_PATH = ROOT / "data" / "dataset" / "labels.json"
-
-# Change this to the keypoint file you want to test
-INPUT_PATH = ROOT / "data" / "test_keypoints" / "forehand" / "Fonseca_side_view_practice_session.npz"
+# [기존] MODEL_PATH = ROOT / "checkpoints" / "best_mlp.pth"
+MODEL_PATH = ROOT / "checkpoints" / "exp7_more_people_seed42.pth"
+LABEL_PATH = ROOT / "data" / "dataset_extra" / "labels.json"
+TEST_DIR = ROOT / "data" / "test_keypoints"
 
 SEQ_LENGTH = 30
 STRIDE = 15
 
 
-def load_raw_keypoints(path):
-    if path.suffix == ".npy":
-        # Processed keypoints: (T, 33, 3)
-        motion = np.load(path)
-
-        if motion.ndim == 3 and motion.shape[1:] == (33, 3):
-            return motion
-
-        raise ValueError(f"Invalid processed data shape: {motion.shape}")
-
-    elif path.suffix == ".npz":
-        # Raw keypoints: (T * 33, 6)
-        data = np.load(path, allow_pickle=True)["data"]
-
-        df = pd.DataFrame(
-            data,
-            columns=["frame", "landmark", "x", "y", "z", "visibility"]
-        )
-
-        pts_seq = []
-
-        for _, group in df.groupby("frame"):
-            group = group.sort_values("landmark")
-            pts = group[["x", "y", "z"]].values
-            pts_seq.append(pts)
-
-        return np.array(pts_seq)
-
+def load_motion(path):
+    """
+    .npz → 빠진 프레임 채우기 → 바닥 맞추기 → (T, 33, 3).  p1_2와 같은 순서, 같은 함수
+    """
+    raw = p1_2.load_raw_keypoints(str(path))
+    raw = p1_2.fill_missing_frames(str(path), raw)
+    return p1_2.create_height_corrected_target(raw)
 
 
 def create_sequences(motion):
-    """Convert (T, 33, 3) to (N, 30, 99)."""
+    """Convert (T, 33, 3) to (N, 30, 6): 방향을 맞춘 뒤 두 손의 위치만 남긴다 (p2와 같은 함수)."""
 
     sequences = []
 
     for start in range(0, len(motion) - SEQ_LENGTH + 1, STRIDE):
         clip = motion[start:start + SEQ_LENGTH]
-        sequences.append(clip.reshape(SEQ_LENGTH, 99))
+        aligned = p2.align_facing(clip.reshape(SEQ_LENGTH, 99))
+        sequences.append(p2.hand_features(aligned))
 
     if not sequences:
         raise ValueError("Video is shorter than 30 detected frames.")
@@ -100,75 +89,47 @@ def export_unity_csv(motion, output_path):
 
     print(f"Unity CSV saved: {output_path}")
 
-def main():
-    device = torch.device(
-        "cuda" if torch.cuda.is_available() else "cpu"
-    )
-
-    # Load class labels
+def load_model():
     with open(LABEL_PATH, "r", encoding="utf-8") as f:
         labels = json.load(f)
-
-    id_to_label = {v: k for k, v in labels.items()}
-
-    # Load trained model
-    model = ActionMLP(num_classes=len(labels)).to(device)
-    model.load_state_dict(
-        torch.load(MODEL_PATH, map_location=device, weights_only=True)
-    )
+    names = sorted(labels, key=labels.get)
+    model = ActionCNN1D(channels=6, num_classes=len(labels), layers=3)
+    model.load_state_dict(torch.load(MODEL_PATH, map_location="cpu", weights_only=True))
     model.eval()
+    return model, names
 
-    # Load and prepare input
-    motion = load_raw_keypoints(INPUT_PATH)
-    sequences = create_sequences(motion)
 
-    X = torch.from_numpy(sequences).to(device)
-
-    # Predict
+def predict(model, path):
+    """돌려주는 값: 관절 (T,33,3), 창마다의 확률 (N,3)"""
+    motion = load_motion(path)
     with torch.no_grad():
-        logits = model(X)
-        probabilities = torch.softmax(logits, dim=1)
-
-    # Average probabilities across all windows
-    avg_probabilities = probabilities.mean(dim=0)
-
-    predicted_id = avg_probabilities.argmax().item()
-    predicted_label = id_to_label[predicted_id]
-
-    print(f"\nInput: {INPUT_PATH.name}")
-    print(f"Frames: {len(motion)}")
-    print(f"Sequences: {len(sequences)}")
-
-    print("\nPrediction probabilities:")
-    for i, probability in enumerate(avg_probabilities):
-        print(f"  {id_to_label[i]}: {probability.item():.4f}")
-
-    print(f"\nPredicted action: {predicted_label}")
+        prob = torch.softmax(model(torch.from_numpy(create_sequences(motion))), dim=1).numpy()
+    return motion, prob
 
 
-    # Export keypoints for Unity
-    OUTPUT_PATH = (
-        ROOT / "data" / "output" /
-        f"{INPUT_PATH.stem}_{predicted_label}.csv"
-    )
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("files", nargs="*", type=Path)
+    parser.add_argument("--view", action="store_true")
+    args = parser.parse_args()
+    files = args.files or sorted(TEST_DIR.glob("*.npz"))
+    if args.view and len(files) != 1:
+        parser.error("--view needs exactly one file")
 
-    export_unity_csv(motion, OUTPUT_PATH)
+    model, names = load_model()
+    for path in files:
+        motion, prob = predict(model, path)
+        avg = prob.mean(axis=0)  # Average probabilities across all windows
+        label = names[avg.argmax()]
+        detail = "  ".join(f"{n} {p:.2f}" for n, p in zip(names, avg))
+        print(f"{path.stem:20s} → {label:5s} ({detail})  frames {len(motion)}, windows {len(prob)}")
 
-    vis = PoseViser(fps=30)
-
-    vis.server.gui.add_text(
-        "Predicted Action",
-        initial_value=predicted_label,
-        disabled=True
-    )
-
-    vis.server.gui.add_number(
-        "Confidence",
-        initial_value=float(avg_probabilities[predicted_id].item()),
-        disabled=True
-    )
-
-    vis.play_sequence(motion)
+    if args.view:
+        export_unity_csv(motion, ROOT / "data" / "output" / f"{path.stem}_{label}.csv")
+        vis = PoseViser(fps=30)
+        vis.server.gui.add_text("Predicted Action", initial_value=label, disabled=True)
+        vis.server.gui.add_number("Confidence", initial_value=float(avg.max()), disabled=True)
+        vis.play_sequence(motion)
 
 
 if __name__ == "__main__":
