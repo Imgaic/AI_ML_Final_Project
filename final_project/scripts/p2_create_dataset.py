@@ -12,6 +12,9 @@ ROOT = Path(__file__).resolve().parent.parent
 TABLE = ROOT / "data" / "clip_sources.csv"
 INPUT_DIR = ROOT / "data" / "processed"
 OUTPUT_DIR = ROOT / "data" / "dataset"
+# [추가] 실험 7: 새 사람들의 영상(출처 표의 use = "학습 추가")을 학습에만 더한 데이터셋.
+# 검증·테스트는 위와 완전히 같고, 앞 실험의 데이터셋은 건드리지 않는다.
+EXTRA_DIR = ROOT / "data" / "dataset_extra"
 
 SEQ_LENGTH = 30
 STRIDE = 15
@@ -19,8 +22,6 @@ STRIDE = 15
 VAL_VIDEOS = 2      # [변경] 동작마다 검증에 쓸 영상 수 (10개 중 2개 = 20%)
 MIN_VAL_CLIPS = 3   # [추가] 동작마다 검증 조각은 적어도 이만큼
 SEED = 42
-
-OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
 
 def load_raw_keypoints(path):
     if path.suffix == ".npy":
@@ -151,18 +152,22 @@ def choose_val_channels(rows, rng):
     return set(candidates[rng.integers(len(candidates))])
 
 
-def build_dataset():
+def build_dataset(OUTPUT_DIR=OUTPUT_DIR, extra=False):
+    print(f"\n===== {OUTPUT_DIR.name} =====")
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
     rng = np.random.default_rng(SEED)
 
     with open(TABLE, encoding="utf-8-sig") as f:
-        rows = list(csv.DictReader(f))
+        rows = [r for r in csv.DictReader(f) if extra or r["use"] != "학습 추가"]
     labels = {c: i for i, c in enumerate(sorted({r["label"] for r in rows}))}
 
-    trainval = [r for r in rows if r["use"] != "테스트"]
+    trainval = [r for r in rows if r["use"] == "학습·검증"]  # "학습 추가"는 검증 후보가 아니다
     val_channels = choose_val_channels(trainval, rng)
     for r in rows:
         if r["use"] == "테스트":
             r["split"] = "test"
+        elif r["use"] == "학습 추가":
+            r["split"] = "train"
         else:
             r["split"] = "val" if channel_of(r) in val_channels else "train"
 
@@ -228,3 +233,4 @@ def build_dataset():
 
 if __name__ == "__main__":
     build_dataset()
+    build_dataset(EXTRA_DIR, extra=True)

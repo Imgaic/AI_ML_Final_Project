@@ -10,6 +10,7 @@
 #       python scripts/p3_1_run_experiment.py exp4_cnn --base hands --model cnn   ← 모델만 1D-CNN
 #       python scripts/p3_1_run_experiment.py exp5_augment --base hands --model cnn --augment
 #       (실험 6은 여기에 --layers 1 또는 3)
+#       python scripts/p3_1_run_experiment.py exp7_more_people --base hands --model cnn --augment --layers 3 --data dataset_extra
 # 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
 import argparse
 import json
@@ -114,6 +115,7 @@ def train_one(seed, data, kind="mlp", layers=2, augment=False):
 
 
 def main():
+    global DATA_DIR, EPOCHS
     parser = argparse.ArgumentParser()
     parser.add_argument("name")
     parser.add_argument("--base", default="")
@@ -121,7 +123,10 @@ def main():
     parser.add_argument("--model", choices=["mlp", "cnn"], default="mlp")
     parser.add_argument("--layers", type=int, default=2)
     parser.add_argument("--augment", action="store_true")
+    parser.add_argument("--data", default="dataset")       # 실험 7: dataset_extra
+    parser.add_argument("--epochs", type=int, default=EPOCHS)
     args = parser.parse_args()
+    DATA_DIR, EPOCHS = ROOT / "data" / args.data, args.epochs
     if args.augment and (args.base != "hands" or args.add):
         parser.error("--augment is only defined for --base hands")
     name = args.name

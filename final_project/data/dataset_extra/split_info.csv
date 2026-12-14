@@ -1,0 +1,193 @@
+﻿split,index,clip,label,video,channel,start_frame
+train,0,men_striking_practice,men,striking_practice,Kendo Tips,0
+train,1,men_fast_1motion,men,fast_1motion,군자검도관,0
+train,2,men_fast_1motion,men,fast_1motion,군자검도관,15
+train,3,men_basic_2motion,men,basic_2motion,앵두아빠 검도,0
+train,4,men_basic_2motion,men,basic_2motion,앵두아빠 검도,15
+train,5,men_regular_slasher_1,men,regular_slasher,Regular Slasher,0
+train,6,men_regular_slasher_1,men,regular_slasher,Regular Slasher,15
+train,7,men_regular_slasher_2,men,regular_slasher,Regular Slasher,0
+train,8,men_regular_slasher_2,men,regular_slasher,Regular Slasher,15
+train,9,men_regular_slasher_3,men,regular_slasher,Regular Slasher,0
+train,10,men_regular_slasher_3,men,regular_slasher,Regular Slasher,15
+train,11,men_regular_slasher_4,men,regular_slasher,Regular Slasher,0
+train,12,men_regular_slasher_4,men,regular_slasher,Regular Slasher,15
+train,13,men_shodanjuku,men,shodanjuku,剣道昇段塾,0
+train,14,men_shodanjuku,men,shodanjuku,剣道昇段塾,15
+train,15,men_kenbozu,men,kenbozu,剣坊主道場,0
+train,16,men_kenbozu,men,kenbozu,剣坊主道場,15
+train,17,men_ajkf_lecture_1,men,ajkf_lecture,全日本剣道連盟 (해설),0
+train,18,men_ajkf_lecture_1,men,ajkf_lecture,全日本剣道連盟 (해설),15
+train,19,men_ajkf_lecture_2,men,ajkf_lecture,全日本剣道連盟 (해설),0
+train,20,men_ajkf_lecture_2,men,ajkf_lecture,全日本剣道連盟 (해설),15
+train,21,men_ajkf_demo,men,ajkf_demo,全日本剣道連盟 (공개 시범),0
+train,22,men_ajkf_demo,men,ajkf_demo,全日本剣道連盟 (공개 시범),15
+train,23,kote_practice,kote,kote_practice,잇츠검도 IT's KUMDO TV,0
+train,24,kote_practice,kote,kote_practice,잇츠검도 IT's KUMDO TV,15
+train,25,kote_front,kote,front_kote,스포츠망고,0
+train,26,kote_front,kote,front_kote,스포츠망고,15
+train,27,kote_shodanjuku,kote,shodanjuku,剣道昇段塾,0
+train,28,kote_shodanjuku,kote,shodanjuku,剣道昇段塾,15
+train,29,kote_kenbozu,kote,kenbozu,剣坊主道場,0
+train,30,kote_kenbozu,kote,kenbozu,剣坊主道場,15
+train,31,kote_ajkf_lecture_1,kote,ajkf_lecture,全日本剣道連盟 (해설),0
+train,32,kote_ajkf_lecture_1,kote,ajkf_lecture,全日本剣道連盟 (해설),15
+train,33,kote_ajkf_lecture_2,kote,ajkf_lecture,全日本剣道連盟 (해설),0
+train,34,kote_ajkf_lecture_2,kote,ajkf_lecture,全日本剣道連盟 (해설),15
+train,35,kote_ajkf_demo,kote,ajkf_demo,全日本剣道連盟 (공개 시범),0
+train,36,kote_ajkf_demo,kote,ajkf_demo,全日本剣道連盟 (공개 시범),15
+train,37,kote_kendoguide_1,kote,kendoguide_kote_do,Kendo Guide,0
+train,38,kote_kendoguide_1,kote,kendoguide_kote_do,Kendo Guide,15
+train,39,kote_kendoguide_2,kote,kendoguide_kote_do,Kendo Guide,0
+train,40,kote_kendoguide_2,kote,kendoguide_kote_do,Kendo Guide,15
+train,41,kote_kendoguide_small,kote,kendoguide_small_kote,Kendo Guide,0
+train,42,kote_kendoguide_small,kote,kendoguide_small_kote,Kendo Guide,15
+train,43,do_practice,do,kote_practice,잇츠검도 IT's KUMDO TV,0
+train,44,do_practice,do,kote_practice,잇츠검도 IT's KUMDO TV,15
+train,45,do_shodanjuku,do,shodanjuku,剣道昇段塾,0
+train,46,do_shodanjuku,do,shodanjuku,剣道昇段塾,15
+train,47,do_kenbozu,do,kenbozu,剣坊主道場,0
+train,48,do_kenbozu,do,kenbozu,剣坊主道場,15
+train,49,do_ajkf_lecture_1,do,ajkf_lecture,全日本剣道連盟 (해설),0
+train,50,do_ajkf_lecture_1,do,ajkf_lecture,全日本剣道連盟 (해설),15
+train,51,do_ajkf_lecture_2,do,ajkf_lecture,全日本剣道連盟 (해설),0
+train,52,do_ajkf_lecture_2,do,ajkf_lecture,全日本剣道連盟 (해설),15
+train,53,do_ajkf_demo,do,ajkf_demo,全日本剣道連盟 (공개 시범),0
+train,54,do_ajkf_demo,do,ajkf_demo,全日本剣道連盟 (공개 시범),15
+train,55,do_kendoguide_1,do,kendoguide_kote_do,Kendo Guide,0
+train,56,do_kendoguide_1,do,kendoguide_kote_do,Kendo Guide,15
+train,57,do_kendoguide_2,do,kendoguide_kote_do,Kendo Guide,0
+train,58,do_kendoguide_2,do,kendoguide_kote_do,Kendo Guide,15
+train,59,do_yoshida_1,do,yoshida_do,ハリー・ヨシダ,0
+train,60,do_yoshida_1,do,yoshida_do,ハリー・ヨシダ,15
+train,61,do_yoshida_2,do,yoshida_do,ハリー・ヨシダ,0
+train,62,do_yoshida_2,do,yoshida_do,ハリー・ヨシダ,15
+train,63,do_yoshida_3,do,yoshida_do,ハリー・ヨシダ,0
+train,64,do_yoshida_3,do,yoshida_do,ハリー・ヨシダ,15
+train,65,do_yoshida_4,do,yoshida_do,ハリー・ヨシダ,0
+train,66,do_yoshida_4,do,yoshida_do,ハリー・ヨシダ,15
+train,67,do_suzuki_1,do,suzuki_do,スズキコウタ,0
+train,68,do_suzuki_1,do,suzuki_do,スズキコウタ,15
+train,69,do_suzuki_2,do,suzuki_do,スズキコウタ,0
+train,70,do_suzuki_2,do,suzuki_do,スズキコウタ,15
+train,71,men_pocheon_1,men,pocheon,포천시체육회,0
+train,72,men_pocheon_1,men,pocheon,포천시체육회,15
+train,73,men_pocheon_2,men,pocheon,포천시체육회,0
+train,74,men_pocheon_2,men,pocheon,포천시체육회,15
+train,75,men_pocheon_3,men,pocheon,포천시체육회,0
+train,76,men_pocheon_3,men,pocheon,포천시체육회,15
+train,77,kote_pocheon_1,kote,pocheon,포천시체육회,0
+train,78,kote_pocheon_1,kote,pocheon,포천시체육회,15
+train,79,kote_pocheon_2,kote,pocheon,포천시체육회,0
+train,80,kote_pocheon_2,kote,pocheon,포천시체육회,15
+train,81,kote_pocheon_3,kote,pocheon,포천시체육회,0
+train,82,kote_pocheon_3,kote,pocheon,포천시체육회,15
+train,83,do_pocheon_1,do,pocheon,포천시체육회,0
+train,84,do_pocheon_1,do,pocheon,포천시체육회,15
+train,85,do_pocheon_2,do,pocheon,포천시체육회,0
+train,86,do_pocheon_2,do,pocheon,포천시체육회,15
+train,87,do_pocheon_3,do,pocheon,포천시체육회,0
+train,88,do_pocheon_3,do,pocheon,포천시체육회,15
+train,89,men_kendotz_1,men,kendotz,KendoTZ,0
+train,90,men_kendotz_1,men,kendotz,KendoTZ,15
+train,91,men_kendotz_2,men,kendotz,KendoTZ,0
+train,92,men_kendotz_2,men,kendotz,KendoTZ,15
+train,93,men_kendotz_3,men,kendotz,KendoTZ,0
+train,94,men_kendotz_3,men,kendotz,KendoTZ,15
+train,95,kote_kendotz_1,kote,kendotz,KendoTZ,0
+train,96,kote_kendotz_1,kote,kendotz,KendoTZ,15
+train,97,kote_kendotz_2,kote,kendotz,KendoTZ,0
+train,98,kote_kendotz_2,kote,kendotz,KendoTZ,15
+train,99,kote_kendotz_3,kote,kendotz,KendoTZ,0
+train,100,kote_kendotz_3,kote,kendotz,KendoTZ,15
+train,101,do_kendotz_1,do,kendotz,KendoTZ,0
+train,102,do_kendotz_1,do,kendotz,KendoTZ,15
+train,103,do_kendotz_2,do,kendotz,KendoTZ,0
+train,104,do_kendotz_2,do,kendotz,KendoTZ,15
+train,105,do_kendotz_3,do,kendotz,KendoTZ,0
+train,106,do_kendotz_3,do,kendotz,KendoTZ,15
+train,107,men_kendolive_1,men,kendolive,Kendo Live Streaming,0
+train,108,men_kendolive_2,men,kendolive,Kendo Live Streaming,0
+train,109,kote_kendolive_1,kote,kendolive,Kendo Live Streaming,0
+train,110,kote_kendolive_1,kote,kendolive,Kendo Live Streaming,15
+train,111,kote_kendolive_2,kote,kendolive,Kendo Live Streaming,0
+train,112,do_kendolive_1,do,kendolive,Kendo Live Streaming,0
+train,113,do_kendolive_2,do,kendolive,Kendo Live Streaming,0
+train,114,men_hakuun,men,hakuun,剣道専門オンライン学院 Haku Un,0
+train,115,men_hakuun,men,hakuun,剣道専門オンライン学院 Haku Un,15
+train,116,kote_hakuun,kote,hakuun,剣道専門オンライン学院 Haku Un,0
+train,117,kote_hakuun,kote,hakuun,剣道専門オンライン学院 Haku Un,15
+train,118,do_hakuun,do,hakuun,剣道専門オンライン学院 Haku Un,0
+train,119,do_hakuun,do,hakuun,剣道専門オンライン学院 Haku Un,15
+train,120,men_ypb_1,men,ypb,YPB studio,0
+train,121,men_ypb_1,men,ypb,YPB studio,15
+train,122,men_ypb_2,men,ypb,YPB studio,0
+train,123,men_ypb_2,men,ypb,YPB studio,15
+train,124,men_ypb_3,men,ypb,YPB studio,0
+train,125,men_ypb_3,men,ypb,YPB studio,15
+train,126,kote_ypb_1,kote,ypb,YPB studio,0
+train,127,kote_ypb_1,kote,ypb,YPB studio,15
+train,128,kote_ypb_2,kote,ypb,YPB studio,0
+train,129,kote_ypb_2,kote,ypb,YPB studio,15
+train,130,kote_ypb_3,kote,ypb,YPB studio,0
+train,131,kote_ypb_3,kote,ypb,YPB studio,15
+train,132,do_ypb_1,do,ypb,YPB studio,0
+train,133,do_ypb_1,do,ypb,YPB studio,15
+train,134,do_ypb_2,do,ypb,YPB studio,0
+train,135,do_ypb_2,do,ypb,YPB studio,15
+train,136,do_ypb_3,do,ypb,YPB studio,0
+train,137,do_ypb_3,do,ypb,YPB studio,15
+val,0,men_kendoking_1,men,kendoking,KenDoKinG TV,0
+val,1,men_kendoking_1,men,kendoking,KenDoKinG TV,15
+val,2,men_kendoking_2,men,kendoking,KenDoKinG TV,0
+val,3,men_kendoking_2,men,kendoking,KenDoKinG TV,15
+val,4,men_kendoking_3,men,kendoking,KenDoKinG TV,0
+val,5,men_kendoking_3,men,kendoking,KenDoKinG TV,15
+val,6,men_yangpa_1,men,yangpa,검도양파,0
+val,7,men_yangpa_1,men,yangpa,검도양파,15
+val,8,men_yangpa_2,men,yangpa,검도양파,0
+val,9,men_yangpa_2,men,yangpa,검도양파,15
+val,10,men_yangpa_3,men,yangpa,검도양파,0
+val,11,men_yangpa_3,men,yangpa,검도양파,15
+val,12,men_yangpa_4,men,yangpa,검도양파,0
+val,13,men_yangpa_4,men,yangpa,검도양파,15
+val,14,kote_kyoshitsu,kote,kyoshitsu_kote,빡검TV,0
+val,15,kote_kyoshitsu,kote,kyoshitsu_kote,빡검TV,15
+val,16,kote_yangpa_1,kote,yangpa,검도양파,0
+val,17,kote_yangpa_1,kote,yangpa,검도양파,15
+val,18,kote_yangpa_2,kote,yangpa,검도양파,0
+val,19,kote_yangpa_2,kote,yangpa,검도양파,15
+val,20,kote_yangpa_3,kote,yangpa,검도양파,0
+val,21,kote_yangpa_3,kote,yangpa,검도양파,15
+val,22,kote_yangpa_4,kote,yangpa,검도양파,0
+val,23,kote_yangpa_4,kote,yangpa,검도양파,15
+val,24,do_kyoshitsu_1,do,kyoshitsu_do,빡검TV,0
+val,25,do_kyoshitsu_1,do,kyoshitsu_do,빡검TV,15
+val,26,do_kyoshitsu_2,do,kyoshitsu_do,빡검TV,0
+val,27,do_kyoshitsu_2,do,kyoshitsu_do,빡검TV,15
+val,28,do_yangpa_1,do,yangpa,검도양파,0
+val,29,do_yangpa_1,do,yangpa,검도양파,15
+val,30,do_yangpa_2,do,yangpa,검도양파,0
+val,31,do_yangpa_2,do,yangpa,검도양파,15
+val,32,do_yangpa_3,do,yangpa,검도양파,0
+val,33,do_yangpa_3,do,yangpa,검도양파,15
+val,34,do_yangpa_4,do,yangpa,검도양파,0
+val,35,do_yangpa_4,do,yangpa,검도양파,15
+test,0,test_men_1,men,test_men,体育教材,0
+test,1,test_men_1,men,test_men,体育教材,15
+test,2,test_men_2,men,test_men,体育教材,0
+test,3,test_men_2,men,test_men,体育教材,15
+test,4,test_men_3,men,test_men,体育教材,0
+test,5,test_men_3,men,test_men,体育教材,15
+test,6,test_kote_1,kote,test_kote,体育教材,0
+test,7,test_kote_1,kote,test_kote,体育教材,15
+test,8,test_kote_2,kote,test_kote,体育教材,0
+test,9,test_kote_2,kote,test_kote,体育教材,15
+test,10,test_kote_3,kote,test_kote,体育教材,0
+test,11,test_kote_3,kote,test_kote,体育教材,15
+test,12,test_do_1,do,test_do,体育教材,0
+test,13,test_do_1,do,test_do,体育教材,15
+test,14,test_do_2,do,test_do,体育教材,0
+test,15,test_do_2,do,test_do,体育教材,15
+test,16,test_do_3,do,test_do,体育教材,0
+test,17,test_do_3,do,test_do,体育教材,15

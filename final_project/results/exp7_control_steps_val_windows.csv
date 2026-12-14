@@ -1,0 +1,37 @@
+﻿split,index,clip,label,video,channel,start_frame,correct_rate,prob_do,prob_kote,prob_men
+val,0,men_kendoking_1,men,kendoking,KenDoKinG TV,0,1.0,0.051,0.019,0.93
+val,1,men_kendoking_1,men,kendoking,KenDoKinG TV,15,1.0,0.056,0.013,0.931
+val,2,men_kendoking_2,men,kendoking,KenDoKinG TV,0,0.4,0.378,0.251,0.371
+val,3,men_kendoking_2,men,kendoking,KenDoKinG TV,15,0.9,0.189,0.038,0.773
+val,4,men_kendoking_3,men,kendoking,KenDoKinG TV,0,0.4,0.294,0.368,0.339
+val,5,men_kendoking_3,men,kendoking,KenDoKinG TV,15,1.0,0.12,0.018,0.862
+val,6,men_yangpa_1,men,yangpa,검도양파,0,1.0,0.117,0.122,0.761
+val,7,men_yangpa_1,men,yangpa,검도양파,15,0.6,0.302,0.341,0.357
+val,8,men_yangpa_2,men,yangpa,검도양파,0,1.0,0.121,0.18,0.699
+val,9,men_yangpa_2,men,yangpa,검도양파,15,0.7,0.276,0.298,0.427
+val,10,men_yangpa_3,men,yangpa,검도양파,0,1.0,0.066,0.17,0.764
+val,11,men_yangpa_3,men,yangpa,검도양파,15,0.8,0.209,0.309,0.482
+val,12,men_yangpa_4,men,yangpa,검도양파,0,1.0,0.133,0.349,0.518
+val,13,men_yangpa_4,men,yangpa,검도양파,15,0.9,0.268,0.244,0.489
+val,14,kote_kyoshitsu,kote,kyoshitsu_kote,빡검TV,0,1.0,0.241,0.701,0.057
+val,15,kote_kyoshitsu,kote,kyoshitsu_kote,빡검TV,15,0.8,0.346,0.461,0.193
+val,16,kote_yangpa_1,kote,yangpa,검도양파,0,1.0,0.264,0.494,0.242
+val,17,kote_yangpa_1,kote,yangpa,검도양파,15,0.3,0.496,0.374,0.13
+val,18,kote_yangpa_2,kote,yangpa,검도양파,0,1.0,0.288,0.505,0.207
+val,19,kote_yangpa_2,kote,yangpa,검도양파,15,0.4,0.463,0.446,0.091
+val,20,kote_yangpa_3,kote,yangpa,검도양파,0,0.8,0.114,0.505,0.381
+val,21,kote_yangpa_3,kote,yangpa,검도양파,15,1.0,0.191,0.522,0.287
+val,22,kote_yangpa_4,kote,yangpa,검도양파,0,1.0,0.143,0.549,0.308
+val,23,kote_yangpa_4,kote,yangpa,검도양파,15,0.9,0.374,0.463,0.163
+val,24,do_kyoshitsu_1,do,kyoshitsu_do,빡검TV,0,0.7,0.426,0.25,0.325
+val,25,do_kyoshitsu_1,do,kyoshitsu_do,빡검TV,15,0.8,0.55,0.429,0.022
+val,26,do_kyoshitsu_2,do,kyoshitsu_do,빡검TV,0,0.0,0.116,0.152,0.731
+val,27,do_kyoshitsu_2,do,kyoshitsu_do,빡검TV,15,0.2,0.258,0.279,0.463
+val,28,do_yangpa_1,do,yangpa,검도양파,0,0.0,0.152,0.456,0.392
+val,29,do_yangpa_1,do,yangpa,검도양파,15,0.0,0.235,0.658,0.108
+val,30,do_yangpa_2,do,yangpa,검도양파,0,0.0,0.209,0.545,0.247
+val,31,do_yangpa_2,do,yangpa,검도양파,15,0.0,0.244,0.603,0.153
+val,32,do_yangpa_3,do,yangpa,검도양파,0,0.0,0.087,0.421,0.492
+val,33,do_yangpa_3,do,yangpa,검도양파,15,0.0,0.174,0.411,0.414
+val,34,do_yangpa_4,do,yangpa,검도양파,0,0.0,0.114,0.583,0.302
+val,35,do_yangpa_4,do,yangpa,검도양파,15,0.0,0.205,0.493,0.302
