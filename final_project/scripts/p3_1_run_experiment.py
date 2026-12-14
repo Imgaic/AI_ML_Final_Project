@@ -6,6 +6,7 @@
 # 사용: python scripts/p3_1_run_experiment.py exp0_baseline
 #       python scripts/p3_1_run_experiment.py exp1_shinai --add shinai    ← 관절 + 죽도 끝
 #       python scripts/p3_1_run_experiment.py exp2_facing --base facing   ← 방향을 맞춘 관절
+#       python scripts/p3_1_run_experiment.py exp3_hands --base hands     ← 두 손의 위치만
 # 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
 import argparse
 import json

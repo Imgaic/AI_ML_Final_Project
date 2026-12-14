@@ -106,6 +106,20 @@ def align_facing(sequence):
     return out.reshape(SEQ_LENGTH, 99)
 
 
+def hand_features(sequence):
+    """
+    [추가] 실험 3: 관절 전체 대신 두 손이 몸통을 기준으로 어디에 있는지만 남긴다.
+    sequence: align_facing을 거친 (SEQ_LENGTH, 99) → (SEQ_LENGTH, 6)
+    왼손·오른손 각각 [앞뒤, 높이, 좌우]. 기준점은 골반 중심, 단위는 몸통 길이(골반~어깨).
+    방향을 -90도로 맞췄으므로 x축이 앞뒤, z축이 좌우다.
+    """
+    window = sequence.reshape(SEQ_LENGTH, 33, 3)
+    hip = window[:, 23:25].mean(axis=1)
+    shoulder = window[:, 11:13].mean(axis=1)
+    torso = np.median(np.linalg.norm(shoulder - hip, axis=1))  # 창마다 하나 (프레임마다 흔들리지 않게)
+    return ((window[:, 15:17] - hip[:, None]) / torso).reshape(SEQ_LENGTH, 6)
+
+
 def channel_of(row):
     # "全日本剣道連盟 (해설)"과 "全日本剣道連盟 (공개 시범)"은 같은 채널
     return row["channel"].split(" (")[0]
@@ -184,7 +198,9 @@ def build_dataset():
         np.save(OUTPUT_DIR / f"X_{split}.npy", np.asarray(X, dtype=np.float32))
         assert len(S) == len(X)
         np.save(OUTPUT_DIR / f"X_{split}_shinai.npy", np.asarray(S, dtype=np.float32))
-        np.save(OUTPUT_DIR / f"X_{split}_facing.npy", np.asarray([align_facing(x) for x in X], dtype=np.float32))
+        aligned = [align_facing(x) for x in X]
+        np.save(OUTPUT_DIR / f"X_{split}_facing.npy", np.asarray(aligned, dtype=np.float32))
+        np.save(OUTPUT_DIR / f"X_{split}_hands.npy", np.asarray([hand_features(x) for x in aligned], dtype=np.float32))
         np.save(OUTPUT_DIR / f"y_{split}.npy", np.asarray(y, dtype=np.int64))
         print(f"\n{split}: X {np.asarray(X).shape}")
         for c in labels:
