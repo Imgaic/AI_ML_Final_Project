@@ -80,6 +80,32 @@ def create_shinai_sequences(shinai):
     return [tip[s:s + SEQ_LENGTH] for s in range(0, len(tip) - SEQ_LENGTH + 1, STRIDE)]
 
 
+FACING_ANGLE = -90.0  # 맞출 방향(도). 학습 데이터에 가장 많은 옆모습
+
+
+def body_angle(window):
+    """30프레임 동안 몸이 향한 평균 각도(도). 오른쪽→왼쪽 어깨선과 골반선을 위에서 내려다본 각도."""
+    d = np.concatenate([window[:, 11] - window[:, 12], window[:, 23] - window[:, 24]])[:, [0, 2]]
+    d = (d / (np.linalg.norm(d, axis=1, keepdims=True) + 1e-8)).mean(axis=0)
+    return np.degrees(np.arctan2(d[1], d[0]))
+
+
+def align_facing(sequence):
+    """
+    [추가] 실험 2: 찍은 방향이 달라도 모두 같은 쪽을 보게 몸 전체를 수직축으로 돌린다.
+    sequence: (SEQ_LENGTH, 99) → (SEQ_LENGTH, 99)
+    - 창 하나에 각도 하나만 쓴다 (프레임마다 돌리면 허리를 칠 때 몸을 트는 움직임이 지워진다)
+    - 좌우는 뒤집지 않는다 (검도는 오른손이 앞)
+    - 라벨은 쓰지 않고, 학습·검증·테스트에 똑같이 적용한다
+    """
+    window = sequence.reshape(SEQ_LENGTH, 33, 3)
+    a = np.radians(FACING_ANGLE - body_angle(window))
+    out = window.copy()
+    out[..., 0] = window[..., 0] * np.cos(a) - window[..., 2] * np.sin(a)
+    out[..., 2] = window[..., 0] * np.sin(a) + window[..., 2] * np.cos(a)
+    return out.reshape(SEQ_LENGTH, 99)
+
+
 def channel_of(row):
     # "全日本剣道連盟 (해설)"과 "全日本剣道連盟 (공개 시범)"은 같은 채널
     return row["channel"].split(" (")[0]
@@ -158,6 +184,7 @@ def build_dataset():
         np.save(OUTPUT_DIR / f"X_{split}.npy", np.asarray(X, dtype=np.float32))
         assert len(S) == len(X)
         np.save(OUTPUT_DIR / f"X_{split}_shinai.npy", np.asarray(S, dtype=np.float32))
+        np.save(OUTPUT_DIR / f"X_{split}_facing.npy", np.asarray([align_facing(x) for x in X], dtype=np.float32))
         np.save(OUTPUT_DIR / f"y_{split}.npy", np.asarray(y, dtype=np.int64))
         print(f"\n{split}: X {np.asarray(X).shape}")
         for c in labels:

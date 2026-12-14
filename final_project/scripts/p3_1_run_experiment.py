@@ -4,10 +4,11 @@
 # 테스트 데이터는 여기서 절대 읽지 않는다 (마지막 모델이 정해진 뒤 한 번만 사용).
 #
 # 사용: python scripts/p3_1_run_experiment.py exp0_baseline
-#       python scripts/p3_1_run_experiment.py exp1_shinai shinai     ← 관절 + 죽도 끝
+#       python scripts/p3_1_run_experiment.py exp1_shinai --add shinai    ← 관절 + 죽도 끝
+#       python scripts/p3_1_run_experiment.py exp2_facing --base facing   ← 방향을 맞춘 관절
 # 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
+import argparse
 import json
-import sys
 from pathlib import Path
 
 import numpy as np
@@ -23,8 +24,8 @@ RESULT_DIR = ROOT / "results"
 SEEDS = range(42, 52)
 
 
-def load(split, extras=()):
-    X = np.load(DATA_DIR / f"X_{split}.npy")
+def load(split, base="", extras=()):
+    X = np.load(DATA_DIR / (f"X_{split}_{base}.npy" if base else f"X_{split}.npy"))
     for e in extras:  # 프레임마다 값을 뒤에 이어 붙인다: (N,30,99) → (N,30,99+3)
         X = np.concatenate([X, np.load(DATA_DIR / f"X_{split}_{e}.npy")], axis=2)
     y = np.load(DATA_DIR / f"y_{split}.npy")
@@ -61,11 +62,16 @@ def train_one(seed, data):
 
 
 def main():
-    name, extras = sys.argv[1], sys.argv[2:]
+    parser = argparse.ArgumentParser()
+    parser.add_argument("name")
+    parser.add_argument("--base", default="")
+    parser.add_argument("--add", nargs="*", default=[])
+    args = parser.parse_args()
+    name = args.name
     labels = json.load(open(DATA_DIR / "labels.json"))
     names = sorted(labels, key=labels.get)
-    Xt, yt = load("train", extras)
-    Xv, yv = load("val", extras)
+    Xt, yt = load("train", args.base, args.add)
+    Xv, yv = load("val", args.base, args.add)
     y = yv.numpy()
 
     runs, confusion = [], np.zeros((3, 3), int)
