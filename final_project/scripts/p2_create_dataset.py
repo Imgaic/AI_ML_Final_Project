@@ -208,6 +208,13 @@ def build_dataset():
             print(f"  {c:5s} videos {len({r['video'] for r in part})}, clips {len(part)}, "
                   f"windows {sum(v == labels[c] for v in y)}")
 
+    # [추가] 실험 5: 자르는 시점을 옮기려면 자르기 전 조각이 필요하다. 학습 조각만 이어 붙여 저장한다.
+    train_clips = [r["clip"] for r in rows if r["split"] == "train"]
+    motions = [load_raw_keypoints(INPUT_DIR / f"{c}_target.npy") for c in train_clips]
+    np.savez_compressed(OUTPUT_DIR / "train_clips.npz", clips=np.array(train_clips),
+                        lengths=np.array([len(m) for m in motions]),
+                        motion=np.concatenate(motions).astype(np.float32))
+
     info = pd.DataFrame(split_info)
     info.insert(1, "index", info.groupby("split").cumcount())  # X_{split}.npy 안에서의 순서
     info.to_csv(OUTPUT_DIR / "split_info.csv", index=False, encoding="utf-8-sig")

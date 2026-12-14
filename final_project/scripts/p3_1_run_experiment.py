@@ -8,6 +8,8 @@
 #       python scripts/p3_1_run_experiment.py exp2_facing --base facing   ← 방향을 맞춘 관절
 #       python scripts/p3_1_run_experiment.py exp3_hands --base hands     ← 두 손의 위치만
 #       python scripts/p3_1_run_experiment.py exp4_cnn --base hands --model cnn   ← 모델만 1D-CNN
+#       python scripts/p3_1_run_experiment.py exp5_augment --base hands --model cnn --augment
+#       (실험 6은 여기에 --layers 1 또는 3)
 # 결과는 results/<이름>_*.csv, 시드 42의 모델은 checkpoints/<이름>_seed42.pth
 import argparse
 import json
@@ -21,6 +23,8 @@ import torch.nn as nn
 from torch.utils.data import DataLoader, TensorDataset
 
 from p3_train_mlp import ActionMLP, BATCH_SIZE, EPOCHS, LEARNING_RATE, DATA_DIR
+
+from p2_create_dataset import SEQ_LENGTH, align_facing, hand_features
 
 ActionCNN1D = import_module("p3_0_models").ActionCNN1D
 
@@ -37,24 +41,61 @@ def load(split, base="", extras=()):
     return torch.tensor(X), torch.tensor(y)
 
 
-def make_model(kind, X):
+SHIFT, ROTATE, NOISE = 5, 10.0, 0.03  # 시점 ±5프레임, 방향 ±10도, 흔들림(몸통 길이의 3%)
+
+
+class HandAugmenter:
+    """
+    실험 5: 에포크마다 학습 창을 조금씩 다르게 다시 만든다. 창 개수와 라벨은 그대로다.
+    검증·테스트에는 쓰지 않는다. 좌우는 뒤집지 않는다.
+    """
+    def __init__(self, seed):
+        d = np.load(DATA_DIR / "train_clips.npz")
+        ends = np.cumsum(d["lengths"])
+        motion = {c: d["motion"][e - n:e] for c, n, e in zip(d["clips"], d["lengths"], ends)}
+        info = pd.read_csv(DATA_DIR / "split_info.csv", encoding="utf-8-sig")
+        info = info[info["split"] == "train"]
+        self.items = [(motion[c], s) for c, s in zip(info["clip"], info["start_frame"])]
+        self.rng = np.random.default_rng(seed)
+
+    def window(self, motion, start):
+        w = motion[start:start + SEQ_LENGTH].reshape(SEQ_LENGTH, 99)
+        return hand_features(align_facing(w))
+
+    def __call__(self):
+        out = []
+        for motion, start in self.items:
+            shifted = start + self.rng.integers(-SHIFT, SHIFT + 1)
+            h = self.window(motion, int(np.clip(shifted, 0, len(motion) - SEQ_LENGTH))).reshape(SEQ_LENGTH, 2, 3)
+            a = np.radians(self.rng.uniform(-ROTATE, ROTATE))
+            x, z = h[..., 0].copy(), h[..., 2].copy()
+            h[..., 0], h[..., 2] = x * np.cos(a) - z * np.sin(a), x * np.sin(a) + z * np.cos(a)
+            out.append((h + self.rng.normal(0, NOISE, h.shape)).reshape(SEQ_LENGTH, 6))
+        return torch.tensor(np.asarray(out, dtype=np.float32))
+
+
+def make_model(kind, X, layers=2):
     if kind == "cnn":
-        return ActionCNN1D(channels=X.shape[2], num_classes=3)
+        return ActionCNN1D(channels=X.shape[2], num_classes=3, layers=layers)
     return ActionMLP(input_size=X[0].numel(), num_classes=3)
 
 
-def train_one(seed, data, kind="mlp"):
+def train_one(seed, data, kind="mlp", layers=2, augment=False):
     """p3와 같은 학습. 검증 정확도가 가장 높았던 에포크의 예측을 돌려준다."""
     Xt, yt, Xv, yv = data
     torch.manual_seed(seed)
-    loader = DataLoader(TensorDataset(Xt, yt), batch_size=BATCH_SIZE, shuffle=True)
+    augmenter = HandAugmenter(seed) if augment else None
+    X_epoch = Xt.clone()
+    loader = DataLoader(TensorDataset(X_epoch, yt), batch_size=BATCH_SIZE, shuffle=True)
     val_loader = DataLoader(TensorDataset(Xv, yv), batch_size=BATCH_SIZE)
-    model = make_model(kind, Xt)
+    model = make_model(kind, Xt, layers)
     optimizer = torch.optim.Adam(model.parameters(), lr=LEARNING_RATE)
     criterion = nn.CrossEntropyLoss()
     best = None
     for epoch in range(EPOCHS):
         model.train()
+        if augmenter:
+            X_epoch.copy_(augmenter())
         for X, y in loader:
             optimizer.zero_grad()
             criterion(model(X), y).backward()
@@ -78,7 +119,11 @@ def main():
     parser.add_argument("--base", default="")
     parser.add_argument("--add", nargs="*", default=[])
     parser.add_argument("--model", choices=["mlp", "cnn"], default="mlp")
+    parser.add_argument("--layers", type=int, default=2)
+    parser.add_argument("--augment", action="store_true")
     args = parser.parse_args()
+    if args.augment and (args.base != "hands" or args.add):
+        parser.error("--augment is only defined for --base hands")
     name = args.name
     labels = json.load(open(DATA_DIR / "labels.json"))
     names = sorted(labels, key=labels.get)
@@ -89,7 +134,7 @@ def main():
     runs, confusion = [], np.zeros((3, 3), int)
     probs = []
     for seed in SEEDS:
-        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv), args.model)
+        best, last_acc, train_acc = train_one(seed, (Xt, yt, Xv, yv), args.model, args.layers, args.augment)
         if seed == SEEDS[0]:
             torch.save(best["state"], ROOT / "checkpoints" / f"{name}_seed{seed}.pth")
         pred = best["prob"].argmax(1)
@@ -114,7 +159,7 @@ def main():
         info[f"prob_{c}"] = P[:, :, i].mean(0).round(3)
     info.to_csv(RESULT_DIR / f"{name}_val_windows.csv", index=False, encoding="utf-8-sig")
 
-    n_params = sum(p.numel() for p in make_model(args.model, Xt).parameters())
+    n_params = sum(p.numel() for p in make_model(args.model, Xt, args.layers).parameters())
     print("input", tuple(Xt.shape), "| model", args.model, "| params", n_params)
     print(table.round(3).to_string(index=False))
     print("\nmean ± std")

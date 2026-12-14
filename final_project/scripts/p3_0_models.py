@@ -12,14 +12,12 @@ class ActionCNN1D(nn.Module):
     필터 하나가 이어지는 5프레임을 보고, 두 층을 지나면 9프레임(0.3초)의 움직임을 본다.
     마지막에 시간 전체에서 가장 크게 반응한 값만 남겨, 치는 순간이 언제 오든 알아보게 한다.
     """
-    def __init__(self, channels, num_classes=3):
+    def __init__(self, channels, num_classes=3, layers=2):
         super().__init__()
-        self.conv = nn.Sequential(
-            nn.Conv1d(channels, 32, kernel_size=5, padding=2),
-            nn.ReLU(),
-            nn.Conv1d(32, 32, kernel_size=5, padding=2),
-            nn.ReLU(),
-        )
+        blocks = []
+        for i in range(layers):  # 실험 6에서 층 수를 바꾼다
+            blocks += [nn.Conv1d(channels if i == 0 else 32, 32, kernel_size=5, padding=2), nn.ReLU()]
+        self.conv = nn.Sequential(*blocks)
         self.classifier = nn.Linear(32, num_classes)
 
     def forward(self, x):
